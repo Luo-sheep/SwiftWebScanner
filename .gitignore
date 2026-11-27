@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+reports/
+*.egg-info/
+.pytest_cache/
+.DS_Store
+.coverage
+htmlcov/

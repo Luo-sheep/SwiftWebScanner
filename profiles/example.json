@@ -1,0 +1,16 @@
+{
+  "base_url": "http://127.0.0.1:8080",
+  "allowed_hosts": ["127.0.0.1"],
+  "allowed_schemes": ["http"],
+  "allowed_paths": ["/"],
+  "max_depth": 2,
+  "max_pages": 100,
+  "max_requests": 500,
+  "rate_per_sec": 5,
+  "timeout": 10,
+  "headers": {
+    "User-Agent": "webscan/0.1.0 (course lab)"
+  },
+  "cookies": {},
+  "rules": ["HDR-01", "SQLI-01", "SQLI-02", "XSS-01"]
+}
