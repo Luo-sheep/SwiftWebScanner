@@ -8,3 +8,6 @@ reports/
 .DS_Store
 .coverage
 htmlcov/
+
+# local github ssh key (never commit)
+.github-ssh/
