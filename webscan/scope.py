@@ -1,8 +1,9 @@
 """Scope validation: decide whether a URL may be requested.
 
 The scanner is deliberately conservative. Every URL the crawler or a rule wants
-to fetch must pass these checks first, so an accidental cross-host redirect or
-an out-of-scope link never turns into a real request.
+to fetch must pass these checks first, so an accidental cross-host redirect, a
+different port on the same host, or an out-of-scope link never turns into a real
+request.
 """
 
 from __future__ import annotations
@@ -16,9 +17,24 @@ class ScopeError(Exception):
     """Raised when the target itself is outside the authorized scope."""
 
 
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
 def _strip_fragment(url: str) -> str:
     parts = urlsplit(url)
     return urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, ""))
+
+
+def _port(parts) -> int | None:
+    try:
+        return parts.port
+    except ValueError:
+        # urlsplit().port raises on a non-numeric port string.
+        return None
+
+
+def _effective_port(parts) -> int | None:
+    return _port(parts) or _DEFAULT_PORTS.get((parts.scheme or "").lower())
 
 
 def _path_allowed(path: str, allowed_paths: list[str]) -> bool:
@@ -32,12 +48,20 @@ def _path_allowed(path: str, allowed_paths: list[str]) -> bool:
 
 
 def is_allowed(url: str, profile: TargetProfile) -> bool:
-    """True if ``url`` is inside the profile's authorized scope."""
+    """True if ``url`` is inside the profile's authorized scope.
+
+    Besides scheme/host/path this enforces a *port* check: only the port of
+    ``profile.base_url`` is authorized, so ``http://host:8080`` never sneaks in
+    when the operator authorized ``http://host:4280``.
+    """
     parts = urlsplit(_strip_fragment(url))
     if parts.scheme not in profile.allowed_schemes:
         return False
     host = parts.hostname or ""
     if host not in profile.allowed_hosts:
+        return False
+    base_parts = urlsplit(profile.base_url)
+    if _effective_port(parts) != _effective_port(base_parts):
         return False
     path = parts.path or "/"
     return _path_allowed(path, profile.allowed_paths)

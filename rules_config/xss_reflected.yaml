@@ -1,0 +1,9 @@
+rule_id: XSS-01
+name: Reflected cross-site scripting
+kind: active
+enabled: true
+severity: medium
+priority: 40
+description: 注入唯一标记 payload，检测是否被未编码地反射回 HTML 响应。
+remediation: 对输出到 HTML 的变量做上下文相关的编码（HTML/属性/JS），并使用 CSP 作为纵深防御。
+match_patterns: []

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>webscan 报告 — {{ target|e }}</title>
+<style>
+  :root {
+    --ink: #14252d; --muted: #465d66; --line: #dde6e3; --bg: #f2f6f4;
+    --high: #b3261e; --medium: #8a5a00; --low: #116d5d; --info: #465d66;
+  }
+  body { font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; margin: 24px; color: var(--ink); }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .stat { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; min-width: 90px; }
+  .stat b { display: block; font-size: 22px; color: var(--low); }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .charts { display: flex; flex-wrap: wrap; gap: 32px; margin-bottom: 20px; }
+  .chart { min-width: 260px; }
+  .chart h2 { font-size: 14px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .bar-label { width: 110px; font-size: 12px; color: var(--ink); }
+  .bar-track { flex: 1; background: #eef2f1; border-radius: 4px; height: 14px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; }
+  .bar-value { width: 30px; font-size: 12px; text-align: right; color: var(--muted); }
+  .risk-high { background: var(--high); } .risk-medium { background: var(--medium); }
+  .risk-low { background: var(--low); } .risk-informational { background: var(--info); }
+  .type-fill { background: #3a6ea5; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #122b31; color: #fff; }
+  code { background: var(--bg); padding: 1px 4px; border-radius: 3px; font-size: 12px; }
+  tr:nth-child(even) td { background: #fafcfb; }
+  .risk { font-weight: 600; }
+  details { margin: 2px 0; }
+  summary { cursor: pointer; color: var(--low); font-size: 12px; }
+  .empty { color: var(--muted); padding: 16px; }
+</style>
+</head>
+<body>
+<h1>webscan 扫描报告</h1>
+<div class="meta">目标：{{ target|e }} · 状态：{{ status|e }} · 工具版本 {{ tool_version|e }} · 开始 {{ started_at|e }} · 结束 {{ finished_at|e }}</div>
+
+<div class="stats">
+  <div class="stat"><b>{{ stats.pages }}</b><span>页面</span></div>
+  <div class="stat"><b>{{ stats.params }}</b><span>参数</span></div>
+  <div class="stat"><b>{{ stats.requests }}</b><span>请求</span></div>
+  <div class="stat"><b>{{ stats.findings }}</b><span>发现</span></div>
+  <div class="stat"><b>{{ stats.no_signal }}</b><span>已测未命中</span></div>
+</div>
+
+<div class="charts">
+  <div class="chart">
+    <h2>按风险等级分布</h2>
+    {% for item in risk_dist %}
+    <div class="bar-row">
+      <span class="bar-label">{{ item.label|e }}</span>
+      <div class="bar-track"><div class="bar-fill risk-{{ item.css|e }}" style="width: {{ item.pct }}%"></div></div>
+      <span class="bar-value">{{ item.count }}</span>
+    </div>
+    {% else %}
+    <div class="empty">无发现</div>
+    {% endfor %}
+  </div>
+  <div class="chart">
+    <h2>按漏洞类别分布</h2>
+    {% for item in type_dist %}
+    <div class="bar-row">
+      <span class="bar-label">{{ item.label|e }}</span>
+      <div class="bar-track"><div class="bar-fill type-fill" style="width: {{ item.pct }}%"></div></div>
+      <span class="bar-value">{{ item.count }}</span>
+    </div>
+    {% else %}
+    <div class="empty">无发现</div>
+    {% endfor %}
+  </div>
+</div>
+
+<table>
+<thead>
+  <tr><th>ID</th><th>规则</th><th>类型</th><th>风险</th><th>置信度</th><th>参数</th><th>URL</th><th>判定</th><th>证据摘要</th><th>详情</th></tr>
+</thead>
+<tbody>
+{% for f in findings %}
+  <tr>
+    <td>{{ f.id|e }}</td>
+    <td>{{ f.rule_id|e }}</td>
+    <td>{{ f.vuln_type|e }}</td>
+    <td class="risk">{{ f.risk|e }}</td>
+    <td>{{ f.confidence|e }}</td>
+    <td><code>{{ (f.method ~ ' ' ~ (f.param or ''))|e }}</code></td>
+    <td><code>{{ f.url|truncate(70)|e }}</code></td>
+    <td>{{ f.verdict|e }}</td>
+    <td>{{ f.reason|truncate(120)|e }}</td>
+    <td><details><summary>证据 / 修复建议</summary>
+      <p><strong>Payload：</strong><code>{{ f.payload|truncate(120)|e }}</code></p>
+      <p><strong>证据：</strong><code>{{ f.evidence|tojson|truncate(200) }}</code></p>
+      <p><strong>修复建议：</strong>{{ f.remediation|e }}</p>
+    </details></td>
+  </tr>
+{% else %}
+  <tr><td colspan="10" class="empty">本次扫描未发现疑似问题。</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</body>
+</html>

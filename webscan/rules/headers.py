@@ -1,78 +1,57 @@
-"""HDR-01: missing security response headers (passive rule)."""
+"""HDR-01: missing security response headers (passive rule).
+
+The headers to check are data-driven: they come from the rule's
+``match_patterns`` in ``rules_config/`` (falling back to a conservative default
+set), so an operator can enable or disable individual header checks without
+touching this module.
+"""
 
 from __future__ import annotations
 
-from ..models import (
-    Confidence,
-    Finding,
-    ResponseRecord,
-    Risk,
-    RuleMeta,
-    TargetProfile,
-)
+from ..models import Confidence, Finding, ResponseRecord, TargetProfile
+from .base import PassiveRule
 
-_CHECKS = [
-    (
-        "x-frame-options",
-        Risk.MEDIUM,
-        "设置 X-Frame-Options（如 DENY/SAMEORIGIN）防止页面被嵌入导致点击劫持",
-    ),
-    (
-        "x-content-type-options",
-        Risk.MEDIUM,
-        "设置 X-Content-Type-Options: nosniff，禁止浏览器对响应做 MIME 嗅探",
-    ),
-    (
-        "content-security-policy",
-        Risk.MEDIUM,
-        "配置 Content-Security-Policy 限制可加载的脚本/样式/资源来源",
-    ),
-    (
-        "referrer-policy",
-        Risk.LOW,
-        "设置 Referrer-Policy 限制跨站跳转时泄露的来源信息",
-    ),
+DEFAULT_HEADERS = [
+    "x-frame-options",
+    "x-content-type-options",
+    "content-security-policy",
+    "referrer-policy",
+    "strict-transport-security",
 ]
 
-_HSTS_CHECK = (
-    "strict-transport-security",
-    Risk.MEDIUM,
-    "HTTPS 服务应设置 Strict-Transport-Security 强制安全连接",
-)
+_HSTS = "strict-transport-security"
+
+_HEADER_REMEDIATION = {
+    "x-frame-options": "设置 X-Frame-Options（如 DENY/SAMEORIGIN）防止页面被嵌入导致点击劫持",
+    "x-content-type-options": "设置 X-Content-Type-Options: nosniff，禁止浏览器对响应做 MIME 嗅探",
+    "content-security-policy": "配置 Content-Security-Policy 限制可加载的脚本/样式/资源来源",
+    "referrer-policy": "设置 Referrer-Policy 限制跨站跳转时泄露的来源信息",
+    "strict-transport-security": "HTTPS 服务应设置 Strict-Transport-Security 强制安全连接",
+}
 
 
-class SecurityHeadersRule:
-    meta = RuleMeta(
-        rule_id="HDR-01",
-        name="Missing security headers",
-        kind="passive",
-        risk=Risk.MEDIUM,
-        confidence=Confidence.HIGH,
-        remediation="按站点需要配置上述安全响应头，并在回归测试中持续校验",
-    )
+class SecurityHeadersRule(PassiveRule):
+    rule_id = "HDR-01"
+    kind = "passive"
+    default_confidence = Confidence.HIGH
 
     def evaluate(
         self, response: ResponseRecord, profile: TargetProfile
     ) -> list[Finding]:
+        headers = list(self.config.match_patterns) or DEFAULT_HEADERS
         findings: list[Finding] = []
-        for header, risk, remediation in _CHECKS:
+        for header in headers:
+            if header == _HSTS and not response.url.startswith("https://"):
+                continue  # HSTS only matters for TLS endpoints
             if header not in response.headers:
-                findings.append(self._finding(header, risk, remediation, response))
-        if response.url.startswith("https://") and _HSTS_CHECK[0] not in response.headers:
-            findings.append(self._finding(*_HSTS_CHECK, response))
+                findings.append(self._finding(header, response))
         return findings
 
-    def _finding(
-        self,
-        header: str,
-        risk: Risk,
-        remediation: str,
-        response: ResponseRecord,
-    ) -> Finding:
+    def _finding(self, header: str, response: ResponseRecord) -> Finding:
         return Finding(
             rule_id=self.meta.rule_id,
             vuln_type="security_misconfiguration",
-            risk=risk.value,
+            risk=self.meta.risk.value,
             confidence=self.meta.confidence.value,
             verdict="suspected",
             method="GET",
@@ -83,7 +62,7 @@ class SecurityHeadersRule:
             payload="",
             evidence={"header": header},
             reason=f"response is missing the {header} header",
-            remediation=remediation,
+            remediation=_HEADER_REMEDIATION.get(header, self.meta.remediation),
             rounds=[
                 {"kind": "observed", "status": response.status, "url": response.url}
             ],

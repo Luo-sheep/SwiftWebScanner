@@ -10,22 +10,14 @@ import secrets
 
 from ..analyzer import is_login_response, round_dict
 from ..http import HttpError
-from ..models import Confidence, Finding, Risk, RuleMeta
-from .base import ScanContext, undetermined_finding
+from ..models import Confidence, Finding
+from .base import ActiveRule, ScanContext, undetermined_finding
 
 
-class XssReflectedRule:
-    meta = RuleMeta(
-        rule_id="XSS-01",
-        name="Reflected cross-site scripting",
-        kind="active",
-        risk=Risk.MEDIUM,
-        confidence=Confidence.MEDIUM,
-        remediation=(
-            "对输出到 HTML 的变量做上下文相关的编码（HTML/属性/JS），"
-            "并使用 CSP 作为纵深防御"
-        ),
-    )
+class XssReflectedRule(ActiveRule):
+    rule_id = "XSS-01"
+    kind = "active"
+    default_confidence = Confidence.MEDIUM
 
     def detect(self, ctx: ScanContext) -> list[Finding]:
         marker = secrets.token_hex(4)

@@ -1,18 +1,30 @@
-"""Rule interfaces and the scan context handed to every active rule."""
+"""Rule interfaces and the scan context handed to every active rule.
+
+Rule classes register themselves by ``rule_id`` via ``__init_subclass__``, so
+the engine does not hard-code which rules exist. The metadata (name, severity,
+remediation, priority, match patterns) comes from a :class:`RuleConfig` loaded
+from ``rules_config/``; the class only carries the detection logic plus its
+structural ``rule_id`` / ``kind``.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
 
 from ..http import HttpClient
 from ..models import (
+    Confidence,
     Finding,
     ParamPoint,
     ResponseRecord,
+    Risk,
+    RuleConfig,
     RuleMeta,
     TargetProfile,
 )
+
+# Populated automatically by ``Rule.__init_subclass__``.
+RULE_REGISTRY: dict[str, type] = {}
 
 
 @dataclass
@@ -30,22 +42,58 @@ class ScanContext:
     def send(self, value: str) -> ResponseRecord:
         return self.http.request(self.point.build_request(value))
 
-    def baseline(self, count: int = 2) -> list[ResponseRecord]:
-        return [self.send(self.point.original_value) for _ in range(count)]
+    def baseline(self, count: int = 2, value: str | None = None) -> list[ResponseRecord]:
+        """Send ``count`` identical baseline requests.
+
+        ``value`` overrides the original parameter value, so a rule whose
+        comparison rounds are built on ``original or "1"`` can keep its baseline
+        consistent with those rounds instead of using the (possibly empty) raw
+        default value.
+        """
+        baseline_value = self.point.original_value if value is None else value
+        return [self.send(baseline_value) for _ in range(count)]
 
 
-class PassiveRule(Protocol):
-    meta: RuleMeta
+class Rule:
+    """Base class for all rules. Subclasses auto-register by ``rule_id``."""
 
+    rule_id: str = ""
+    kind: str = ""  # "passive" | "active"
+    default_confidence: Confidence = Confidence.MEDIUM
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+        if cls.rule_id:
+            if cls.rule_id in RULE_REGISTRY:
+                raise RuntimeError(f"duplicate rule_id {cls.rule_id!r}")
+            RULE_REGISTRY[cls.rule_id] = cls
+
+    def __init__(self, config: RuleConfig) -> None:
+        if config.rule_id != self.rule_id:
+            raise ValueError(
+                f"config rule_id {config.rule_id!r} != class rule_id {self.rule_id!r}"
+            )
+        self.config = config
+        self.meta = RuleMeta(
+            rule_id=config.rule_id,
+            name=config.name,
+            kind=config.kind,
+            risk=Risk(config.severity),
+            confidence=self.default_confidence,
+            remediation=config.remediation,
+        )
+
+
+class PassiveRule(Rule):
     def evaluate(
         self, response: ResponseRecord, profile: TargetProfile
-    ) -> list[Finding]: ...
+    ) -> list[Finding]:
+        raise NotImplementedError
 
 
-class ActiveRule(Protocol):
-    meta: RuleMeta
-
-    def detect(self, ctx: ScanContext) -> list[Finding]: ...
+class ActiveRule(Rule):
+    def detect(self, ctx: ScanContext) -> list[Finding]:
+        raise NotImplementedError
 
 
 def undetermined_finding(

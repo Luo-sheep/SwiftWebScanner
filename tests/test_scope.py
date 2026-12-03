@@ -30,6 +30,17 @@ def test_scheme_blocked():
     assert is_allowed("https://127.0.0.1:4280/", profile) is False
 
 
+def test_port_mismatch_blocked():
+    profile = make_profile()  # base_url on port 4280
+    assert is_allowed("http://127.0.0.1:9999/", profile) is False
+
+
+def test_default_port_equivalence():
+    profile = make_profile(base_url="http://127.0.0.1/")
+    assert is_allowed("http://127.0.0.1:80/", profile) is True
+    assert is_allowed("http://127.0.0.1:8080/", profile) is False
+
+
 def test_path_prefix():
     profile = make_profile(allowed_paths=["/vulnerabilities"])
     assert is_allowed("http://127.0.0.1:4280/vulnerabilities/sqli/", profile) is True

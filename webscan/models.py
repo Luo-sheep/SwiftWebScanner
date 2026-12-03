@@ -90,6 +90,9 @@ class Form:
     ``fields`` are user-controllable inputs that are worth testing.
     ``hidden`` are carried along when rebuilding a request (e.g. CSRF tokens)
     but are never treated as injectable parameters themselves.
+    ``fixed`` holds named submit/reset/button/image inputs: they are sent with
+    every rebuilt request (some apps route on the submit button name) but are
+    never mutated as injection points.
     """
 
     action: str
@@ -97,6 +100,7 @@ class Form:
     fields: dict[str, str]
     hidden: dict[str, str]
     source_url: str
+    fixed: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -150,6 +154,25 @@ class RuleMeta:
 
 
 @dataclass
+class RuleConfig:
+    """A rule's metadata loaded from ``rules_config/*.yaml|json``.
+
+    Detection code lives in the rule class; everything an operator may want to
+    tune (enabled, severity, priority, remediation, match patterns) lives here.
+    """
+
+    rule_id: str
+    name: str
+    kind: str  # "passive" | "active"
+    enabled: bool = True
+    severity: str = "medium"
+    priority: int = 100
+    description: str = ""
+    remediation: str = ""
+    match_patterns: list[str] = field(default_factory=list)
+
+
+@dataclass
 class Finding:
     id: str = ""
     rule_id: str = ""
@@ -187,6 +210,17 @@ class ScanResult:
     status: str  # "completed" | "canceled" | "error"
     stats: dict[str, int]
     findings: list[dict[str, Any]]
+    audit: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        # ``audit`` is a redacted request trace kept separate from the JSON
+        # report schema (it is written to audit.jsonl instead).
+        return {
+            "tool": self.tool,
+            "target": self.target,
+            "started_at": self.started_at,
+            "finished_at": self.finished_at,
+            "status": self.status,
+            "stats": self.stats,
+            "findings": self.findings,
+        }

@@ -1,13 +1,18 @@
-"""SQLI-01: error-based SQL injection (active rule)."""
+"""SQLI-01: error-based SQL injection (active rule).
+
+The DBMS error signatures are data-driven: they come from ``match_patterns`` in
+``rules_config/`` (falling back to a conservative default set), so new DBMS
+signatures can be added without editing detection code.
+"""
 
 from __future__ import annotations
 
 from ..analyzer import is_login_response, is_stable, round_dict
 from ..http import HttpError
-from ..models import Confidence, Finding, Risk, RuleMeta
-from .base import ScanContext, undetermined_finding
+from ..models import Confidence, Finding
+from .base import ActiveRule, ScanContext, undetermined_finding
 
-ERROR_SIGNATURES = [
+DEFAULT_SIGNATURES = [
     "you have an error in your sql syntax",
     "unclosed quotation mark",
     "unterminated string literal",
@@ -19,23 +24,18 @@ ERROR_SIGNATURES = [
     "sqlite3::",
     "warning: mysql",
     "syntax error in",
+    "postgresql",
+    "sqlserver",
+    "syntax error at or near",
 ]
 
 PAYLOADS = ["'", '"', "')", "'))", "';--", '"--']
 
 
-class SqliErrorRule:
-    meta = RuleMeta(
-        rule_id="SQLI-01",
-        name="SQL injection (error-based)",
-        kind="active",
-        risk=Risk.HIGH,
-        confidence=Confidence.MEDIUM,
-        remediation=(
-            "使用参数化查询/预编译语句，并将数据库错误信息对外屏蔽；"
-            "对输入做类型与白名单校验"
-        ),
-    )
+class SqliErrorRule(ActiveRule):
+    rule_id = "SQLI-01"
+    kind = "active"
+    default_confidence = Confidence.MEDIUM
 
     def detect(self, ctx: ScanContext) -> list[Finding]:
         try:
@@ -52,6 +52,7 @@ class SqliErrorRule:
         if not is_stable(baseline):
             return [undetermined_finding(self.meta, ctx, "baseline responses are unstable")]
 
+        signatures = self.config.match_patterns or DEFAULT_SIGNATURES
         for payload in PAYLOADS:
             try:
                 response = ctx.send(payload)
@@ -59,7 +60,7 @@ class SqliErrorRule:
                 return [
                     undetermined_finding(self.meta, ctx, f"request failed: {exc}")
                 ]
-            matched = self._match(response)
+            matched = self._match(response, signatures)
             if matched:
                 return [
                     Finding(
@@ -111,9 +112,9 @@ class SqliErrorRule:
         ]
 
     @staticmethod
-    def _match(response) -> str | None:
+    def _match(response, signatures) -> str | None:
         lowered = response.body.lower()
-        for signature in ERROR_SIGNATURES:
+        for signature in signatures:
             if signature in lowered:
                 return signature
         return None

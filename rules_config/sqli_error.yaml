@@ -1,0 +1,23 @@
+rule_id: SQLI-01
+name: SQL injection (error-based)
+kind: active
+enabled: true
+severity: high
+priority: 20
+description: 通过注入引号等 payload 观察是否在响应中出现数据库错误签名。
+remediation: 使用参数化查询/预编译语句，并将数据库错误信息对外屏蔽；对输入做类型与白名单校验。
+match_patterns:
+  - "you have an error in your sql syntax"
+  - "unclosed quotation mark"
+  - "unterminated string literal"
+  - "mysql_fetch"
+  - "microsoft ole db provider"
+  - "odbc driver"
+  - "ora-"
+  - "pg_query"
+  - "sqlite3::"
+  - "warning: mysql"
+  - "syntax error in"
+  - "postgresql"
+  - "sqlserver"
+  - "syntax error at or near"

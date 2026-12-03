@@ -1,0 +1,14 @@
+rule_id: HDR-01
+name: Missing security headers
+kind: passive
+enabled: true
+severity: medium
+priority: 10
+description: 检测响应缺失常见安全响应头，属于安全配置错误。
+remediation: 按站点需要配置安全响应头（X-Frame-Options / X-Content-Type-Options / CSP / Referrer-Policy / HSTS），并在回归测试中持续校验。
+match_patterns:
+  - x-frame-options
+  - x-content-type-options
+  - content-security-policy
+  - referrer-policy
+  - strict-transport-security

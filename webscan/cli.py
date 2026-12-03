@@ -8,10 +8,11 @@ import os
 import sys
 
 from . import __version__
+from .audit import write_jsonl
 from .config import ConfigError, load_profile
 from .engine import plan_scan, run_scan
 from .models import ScanResult
-from .report import write_html, write_json
+from .report import write_html, write_json, write_markdown
 from .scope import ScopeError, validate_base
 
 
@@ -40,7 +41,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
-        format="%(levelname)s %(name)s: %(message)s",
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        datefmt="%H:%M:%S",
     )
 
     if args.command != "scan":
@@ -73,15 +75,23 @@ def main(argv: list[str] | None = None) -> int:
     os.makedirs(args.out, exist_ok=True)
     json_path = os.path.join(args.out, "report.json")
     html_path = os.path.join(args.out, "report.html")
+    md_path = os.path.join(args.out, "report.md")
+    audit_path = os.path.join(args.out, "audit.jsonl")
     write_json(result, json_path)
     write_html(result, html_path)
+    write_markdown(result, md_path)
+    write_jsonl(result.audit, audit_path)
 
     print(f"scan {result.status}")
     print(f"  pages: {result.stats['pages']}")
     print(f"  params: {result.stats['params']}")
     print(f"  requests: {result.stats['requests']}")
     print(f"  findings: {result.stats['findings']}")
-    print(f"  reports: {json_path} , {html_path}")
+    print(f"  no_signal: {result.stats['no_signal']}")
+    print(f"  reports: {json_path}")
+    print(f"           {html_path}")
+    print(f"           {md_path}")
+    print(f"           {audit_path}")
     return 0
 
 

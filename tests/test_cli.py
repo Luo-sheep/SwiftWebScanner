@@ -35,7 +35,24 @@ def test_scan_end_to_end(base_url, tmp_path):
 
     # "no_signal" results are not reported; only suspected / undetermined remain
     assert all(f["verdict"] in ("suspected", "undetermined") for f in findings)
+    assert report["stats"]["no_signal"] >= 0
+
     assert (out_dir / "report.html").exists()
+    assert (out_dir / "report.md").exists()
+    assert (out_dir / "audit.jsonl").exists()
+
+    # HTML renders offline (no external scripts/stylesheets) and Markdown is non-empty
+    html = (out_dir / "report.html").read_text(encoding="utf-8")
+    head = html.split("</head>")[0]
+    assert "<script" not in head and "<link" not in head
+    md = (out_dir / "report.md").read_text(encoding="utf-8")
+    assert "webscan 扫描报告" in md
+
+    # audit log is JSONL and carries no raw credentials
+    audit_lines = (out_dir / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+    assert audit_lines
+    for line in audit_lines:
+        assert "REPLACE_WITH" not in line
 
 
 def test_dry_run_lists_params(base_url, tmp_path, capsys):

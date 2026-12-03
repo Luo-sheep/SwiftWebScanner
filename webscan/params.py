@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
-from .models import Page, ParamPoint, TargetProfile
+from .models import Page, ParamPoint
 
 SKIP_PARAM_NAMES = {"submit", "reset", "button", "cancel", "logout", "action"}
 
@@ -18,10 +18,10 @@ def _query_dict(url: str) -> dict[str, str]:
     return {k: v for k, v in parse_qsl(urlsplit(url).query, keep_blank_values=True)}
 
 
-def build_param_points(pages: list[Page], profile: TargetProfile) -> list[ParamPoint]:
+def build_param_points(pages: list[Page]) -> list[ParamPoint]:
     """Collect every injectable parameter, de-duplicated by (method, url,
-    location, param). Hidden form fields are carried in base_form/base_query but
-    are never returned as injectable points themselves."""
+    location, param). Hidden and fixed (submit) form fields are carried in
+    base_form/base_query but are never returned as injectable points."""
     points: dict[tuple, ParamPoint] = {}
 
     for page in pages:
@@ -44,7 +44,9 @@ def build_param_points(pages: list[Page], profile: TargetProfile) -> list[ParamP
         for form in page.forms:
             action_query = _query_dict(form.action)
             action_url = _without_query(form.action)
-            all_fields = {**form.hidden, **form.fields}
+            # ``fixed`` (submit/reset/button) fields are sent with every
+            # rebuilt request but are never returned as injectable points.
+            all_fields = {**form.hidden, **form.fields, **form.fixed}
             for name, value in form.fields.items():
                 if not name or name.lower() in SKIP_PARAM_NAMES:
                     continue

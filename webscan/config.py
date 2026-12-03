@@ -7,6 +7,8 @@ from typing import Any
 
 from .models import TargetProfile
 
+VALID_SCHEMES = {"http", "https"}
+
 
 class ConfigError(Exception):
     pass
@@ -39,11 +41,34 @@ def from_dict(data: dict[str, Any]) -> TargetProfile:
     if not allowed_hosts:
         raise ConfigError("profile.allowed_hosts must not be empty")
 
+    allowed_schemes = data.get("allowed_schemes", ["http", "https"])
+    if not isinstance(allowed_schemes, list) or not allowed_schemes:
+        raise ConfigError("profile.allowed_schemes must be a non-empty list")
+    if not all(isinstance(s, str) for s in allowed_schemes):
+        raise ConfigError("profile.allowed_schemes must be a list of strings")
+    unknown_schemes = set(allowed_schemes) - VALID_SCHEMES
+    if unknown_schemes:
+        raise ConfigError(
+            f"profile.allowed_schemes contains unsupported scheme(s): "
+            f"{sorted(unknown_schemes)} (supported: {sorted(VALID_SCHEMES)})"
+        )
+
+    allowed_paths = data.get("allowed_paths", ["/"])
+    if not isinstance(allowed_paths, list) or not allowed_paths:
+        raise ConfigError("profile.allowed_paths must be a non-empty list")
+    if not all(isinstance(p, str) and p.startswith("/") for p in allowed_paths):
+        raise ConfigError("profile.allowed_paths must be a list of paths starting with '/'")
+
+    rules = data.get("rules", ["HDR-01", "SQLI-01", "SQLI-02", "XSS-01"])
+    if not isinstance(rules, list) or not all(isinstance(r, str) for r in rules):
+        raise ConfigError("profile.rules must be a list of rule ids")
+    _validate_rule_ids(rules)
+
     profile = TargetProfile(
         base_url=base_url,
         allowed_hosts=allowed_hosts,
-        allowed_schemes=data.get("allowed_schemes", ["http", "https"]),
-        allowed_paths=data.get("allowed_paths", ["/"]),
+        allowed_schemes=allowed_schemes,
+        allowed_paths=allowed_paths,
         max_depth=_int(data, "max_depth", 2, min_value=0),
         max_pages=_int(data, "max_pages", 100, min_value=1),
         max_requests=_int(data, "max_requests", 500, min_value=1),
@@ -51,9 +76,20 @@ def from_dict(data: dict[str, Any]) -> TargetProfile:
         timeout=_float(data, "timeout", 10.0, min_value=0.1),
         cookies=_str_map(data.get("cookies", {})),
         headers=_str_map(data.get("headers", {})),
-        rules=data.get("rules", ["HDR-01", "SQLI-01", "SQLI-02", "XSS-01"]),
+        rules=rules,
     )
     return profile
+
+
+def _validate_rule_ids(rule_ids: list[str]) -> None:
+    from .rules import RULE_REGISTRY  # local import avoids a load-order cycle
+
+    unknown = [rid for rid in rule_ids if rid not in RULE_REGISTRY]
+    if unknown:
+        raise ConfigError(
+            f"profile.rules references unknown rule(s): {unknown}; "
+            f"known rules: {sorted(RULE_REGISTRY)}"
+        )
 
 
 def _int(data: dict, key: str, default: int, min_value: int) -> int:

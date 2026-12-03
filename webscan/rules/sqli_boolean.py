@@ -4,33 +4,28 @@ from __future__ import annotations
 
 from ..analyzer import classify_boolean, round_dict
 from ..http import HttpError
-from ..models import Confidence, Finding, Risk, RuleMeta, Verdict
-from .base import ScanContext, undetermined_finding
+from ..models import Confidence, Finding, Verdict
+from .base import ActiveRule, ScanContext, undetermined_finding
 
 TRUE_APPEND = "' AND '1'='1"
 FALSE_APPEND = "' AND '1'='2"
 
 
-class SqliBooleanRule:
-    meta = RuleMeta(
-        rule_id="SQLI-02",
-        name="SQL injection (boolean-based blind)",
-        kind="active",
-        risk=Risk.HIGH,
-        confidence=Confidence.MEDIUM,
-        remediation=(
-            "使用参数化查询/预编译语句；对输入做类型与白名单校验；"
-            "最小化数据库账号权限"
-        ),
-    )
+class SqliBooleanRule(ActiveRule):
+    rule_id = "SQLI-02"
+    kind = "active"
+    default_confidence = Confidence.MEDIUM
 
     def detect(self, ctx: ScanContext) -> list[Finding]:
+        # A field with no default value is injected on top of "1", so the
+        # baseline must send the same "1" — not the empty raw default — to keep
+        # the comparison rounds consistent.
         original = ctx.point.original_value or "1"
         true_value = original + TRUE_APPEND
         false_value = original + FALSE_APPEND
 
         try:
-            baseline = ctx.baseline(2)
+            baseline = ctx.baseline(2, value=original)
             true_list = [ctx.send(true_value) for _ in range(2)]
             false_list = [ctx.send(false_value) for _ in range(2)]
         except HttpError as exc:
@@ -48,8 +43,6 @@ class SqliBooleanRule:
 
         if verdict is Verdict.SUSPECTED:
             confidence = self.meta.confidence.value
-        elif verdict is Verdict.UNDETERMINED:
-            confidence = "low"
         else:
             confidence = "low"
 

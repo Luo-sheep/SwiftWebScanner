@@ -1,16 +1,18 @@
 """Same-domain HTML crawler.
 
-Parsing uses the standard library ``html.parser`` so the tool has no HTML
-dependency beyond ``requests``. The crawler is deliberately small: it follows
-``<a>`` links and collects ``<form>`` inputs, staying inside the authorized
-scope and the configured depth/page limits.
+Parsing uses ``beautifulsoup4`` (with the stdlib ``html.parser`` backend) so we
+get robust handling of malformed markup, ``<base href>``, ``<textarea>`` and
+``<select>/<option>`` without pulling in a headless browser. The crawler is
+deliberately small: it follows ``<a>`` links and collects ``<form>`` inputs,
+staying inside the authorized scope and the configured depth/page limits.
 """
 
 from __future__ import annotations
 
 from collections import deque
-from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, urlunsplit
+
+from bs4 import BeautifulSoup
 
 from .http import HttpClient, HttpError, RequestLimitReached
 from .models import Form, Page, RequestSpec, TargetProfile
@@ -23,99 +25,95 @@ STATIC_EXT = {
 }
 SKIP_SUBSTR = ("logout", "logoff", "signout", "sign-out", "delete", "remove")
 SKIP_SCHEMES = {"mailto:", "javascript:", "tel:", "data:"}
+# Input types that are fixed submission fields (sent but never mutated).
+FIXED_INPUT_TYPES = {"submit", "reset", "button", "image"}
+SKIP_INPUT_TYPES = {"file"}
+_DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
-class _LinkFormParser(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.links: list[str] = []
-        self.forms: list[Form] = []
-        self._form: dict | None = None
-        self._in_form = False
-        self._textarea_name: str | None = None
-        self._textarea_buf: list[str] = []
-        self._in_select = False
-        self._select_name: str | None = None
-        self._select_value = ""
+def _parse_html(body: str, source_url: str) -> tuple[list[str], list[Form]]:
+    """Extract links and forms from an HTML document."""
+    soup = BeautifulSoup(body, "html.parser")
 
-    def handle_starttag(self, tag, attrs):
-        a = dict(attrs)
-        if tag == "a":
-            href = a.get("href")
-            if href:
-                self.links.append(href)
-        elif tag == "form":
-            self._form = {
-                "action": a.get("action", ""),
-                "method": (a.get("method") or "get").upper(),
-                "fields": {},
-                "hidden": {},
-            }
-            self._in_form = True
-        elif self._in_form and tag == "input":
-            name = a.get("name")
+    # Honour <base href> for relative link resolution.
+    base = source_url
+    base_tag = soup.find("base", href=True)
+    if base_tag is not None:
+        base = urljoin(source_url, base_tag["href"])
+
+    links = [a["href"] for a in soup.find_all("a", href=True)]
+
+    forms: list[Form] = []
+    for form_tag in soup.find_all("form"):
+        action = form_tag.get("action", "")
+        method = (form_tag.get("method") or "get").upper()
+        fields: dict[str, str] = {}
+        hidden: dict[str, str] = {}
+        fixed: dict[str, str] = {}
+
+        for inp in form_tag.find_all("input"):
+            name = inp.get("name")
             if not name:
-                return
-            itype = (a.get("type") or "text").lower()
-            if itype in ("submit", "reset", "button", "image", "file"):
-                return
-            value = a.get("value", "")
-            if itype == "hidden":
-                self._form["hidden"][name] = value
+                continue
+            itype = (inp.get("type") or "text").lower()
+            value = inp.get("value", "")
+            if itype in FIXED_INPUT_TYPES:
+                fixed[name] = value
+            elif itype in SKIP_INPUT_TYPES:
+                continue
+            elif itype == "hidden":
+                hidden[name] = value
+            elif itype in ("radio", "checkbox"):
+                # Only the checked option of a radio/checkbox group is active.
+                if inp.has_attr("checked"):
+                    fields[name] = value
             else:
-                self._form["fields"][name] = value
-        elif self._in_form and tag == "textarea":
-            self._textarea_name = a.get("name")
-            self._textarea_buf = []
-        elif self._in_form and tag == "select":
-            self._select_name = a.get("name")
-            self._in_select = True
-            self._select_value = ""
-        elif self._in_select and tag == "option":
-            if self._select_value == "":
-                self._select_value = a.get("value", "")
+                fields[name] = value
 
-    def handle_data(self, data):
-        if self._textarea_name is not None:
-            self._textarea_buf.append(data)
-        elif self._in_select and self._select_value == "":
-            stripped = data.strip()
-            if stripped:
-                self._select_value = stripped
+        for textarea in form_tag.find_all("textarea"):
+            name = textarea.get("name")
+            if not name:
+                continue
+            fields[name] = textarea.get_text() or textarea.get("value", "")
 
-    def handle_endtag(self, tag):
-        if tag == "form":
-            if self._form is not None:
-                self.forms.append(
-                    Form(
-                        action=self._form["action"],
-                        method=self._form["method"],
-                        fields=dict(self._form["fields"]),
-                        hidden=dict(self._form["hidden"]),
-                        source_url="",
-                    )
-                )
-            self._form = None
-            self._in_form = False
-        elif tag == "textarea":
-            if self._form is not None and self._textarea_name:
-                self._form["fields"][self._textarea_name] = "".join(
-                    self._textarea_buf
-                )
-            self._textarea_name = None
-            self._textarea_buf = []
-        elif tag == "select":
-            if self._form is not None and self._select_name:
-                self._form["fields"][self._select_name] = self._select_value
-            self._in_select = False
-            self._select_name = None
-            self._select_value = ""
+        for select in form_tag.find_all("select"):
+            name = select.get("name")
+            if not name:
+                continue
+            option = select.find("option", selected=True) or select.find("option")
+            if option is None:
+                fields[name] = ""
+                continue
+            value = option.get("value")
+            if value is None:
+                value = option.get_text(strip=True)
+            fields[name] = value
+
+        forms.append(
+            Form(
+                action=action,
+                method=method,
+                fields=fields,
+                hidden=hidden,
+                fixed=fixed,
+                source_url=source_url,
+            )
+        )
+    return links, forms
 
 
 def _normalize(url: str, base_url: str) -> str:
+    """Normalize a URL: resolve against base, strip fragment, lowercase host,
+    and drop the default port so ``http://h/`` == ``http://h:80/``."""
     absolute = urljoin(base_url, url)
     parts = urlsplit(absolute)
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, ""))
+    scheme = parts.scheme.lower()
+    host = (parts.hostname or "").lower()
+    port = parts.port
+    if port == _DEFAULT_PORTS.get(scheme):
+        port = None
+    netloc = host if port is None else f"{host}:{port}"
+    return urlunsplit((scheme, netloc, parts.path or "/", parts.query, ""))
 
 
 def _crawlable(url: str) -> bool:
@@ -136,7 +134,13 @@ def _is_html(response) -> bool:
 
 
 def crawl(http: HttpClient, profile: TargetProfile) -> list[Page]:
-    """Breadth-first crawl of the authorized scope."""
+    """Breadth-first crawl of the authorized scope.
+
+    On :class:`RequestLimitReached` the crawl stops immediately (``break``,
+    never ``continue``) and returns the pages seen so far. The caller detects
+    the exhausted budget via ``http.limit_reached`` and reports the scan as
+    canceled rather than silently treating the partial crawl as complete.
+    """
     visited: dict[str, bool] = {}
     queue: deque[tuple[str, int]] = deque([(profile.base_url, 0)])
     pages: list[Page] = []
@@ -152,28 +156,36 @@ def crawl(http: HttpClient, profile: TargetProfile) -> list[Page]:
             continue
 
         try:
-            response = http.request(RequestSpec(method="GET", url=normalized), follow_redirects=True)
-        except (HttpError, RequestLimitReached):
-            continue
+            response = http.request(
+                RequestSpec(method="GET", url=normalized), follow_redirects=True
+            )
+        except HttpError:
+            continue  # one dead link must not kill the crawl
+        except RequestLimitReached:
+            break  # stop immediately instead of spinning on the budget
 
         visited[normalized] = True
+        final_url = _normalize(response.url, profile.base_url)
+        if final_url != normalized:
+            # The final URL after redirects is also "visited" so we do not
+            # fetch the redirect target again from a later link.
+            visited[final_url] = True
 
         links: list[str] = []
         forms: list[Form] = []
         if _is_html(response):
-            parser = _LinkFormParser()
             try:
-                parser.feed(response.body)
+                parsed_links, parsed_forms = _parse_html(response.body, response.url)
             except Exception:
-                pass  # malformed HTML must not kill the scan
-            for href in parser.links:
+                parsed_links, parsed_forms = [], []  # malformed HTML must not kill the scan
+            for href in parsed_links:
                 abs_url = _normalize(href, response.url)
                 if not is_allowed(abs_url, profile) or not _crawlable(abs_url):
                     continue
                 links.append(abs_url)
                 if abs_url not in visited:
                     queue.append((abs_url, depth + 1))
-            for form in parser.forms:
+            for form in parsed_forms:
                 action = _normalize(form.action, response.url)
                 if is_allowed(action, profile):
                     form.action = action

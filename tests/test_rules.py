@@ -1,6 +1,6 @@
 from webscan.http import HttpClient
 from webscan.models import ParamPoint, RequestSpec
-from webscan.rules import SecurityHeadersRule, SqliBooleanRule, SqliErrorRule, XssReflectedRule
+from webscan.rules import get_rule
 from webscan.rules.base import ScanContext
 
 
@@ -23,7 +23,7 @@ def _ctx(profile, http, point):
 def test_headers_rule(base_url, profile):
     http = HttpClient(profile)
     response = http.request(RequestSpec(method="GET", url=base_url + "/headers"))
-    findings = SecurityHeadersRule().evaluate(response, profile)
+    findings = get_rule("HDR-01").evaluate(response, profile)
     missing = {f.param for f in findings}
     assert "x-frame-options" in missing
     assert "content-security-policy" in missing
@@ -32,7 +32,7 @@ def test_headers_rule(base_url, profile):
 
 def test_sqli_error_rule(base_url, profile):
     http = HttpClient(profile)
-    rule = SqliErrorRule()
+    rule = get_rule("SQLI-01")
     findings = rule.detect(_ctx(profile, http, _point(base_url, "/sqli_error")))
     assert findings[0].verdict == "suspected"
     assert findings[0].rule_id == "SQLI-01"
@@ -40,7 +40,7 @@ def test_sqli_error_rule(base_url, profile):
 
 def test_sqli_boolean_rule(base_url, profile):
     http = HttpClient(profile)
-    rule = SqliBooleanRule()
+    rule = get_rule("SQLI-02")
     findings = rule.detect(_ctx(profile, http, _point(base_url, "/sqli_bool")))
     assert findings[0].verdict == "suspected"
     assert findings[0].rule_id == "SQLI-02"
@@ -48,7 +48,7 @@ def test_sqli_boolean_rule(base_url, profile):
 
 def test_sqli_boolean_no_signal_on_safe(base_url, profile):
     http = HttpClient(profile)
-    rule = SqliBooleanRule()
+    rule = get_rule("SQLI-02")
     point = _point(base_url, "/safe", param="q", original="hello", base_query={"q": "hello"})
     findings = rule.detect(_ctx(profile, http, point))
     assert findings[0].verdict == "no_signal"
@@ -56,7 +56,7 @@ def test_sqli_boolean_no_signal_on_safe(base_url, profile):
 
 def test_xss_rule(base_url, profile):
     http = HttpClient(profile)
-    rule = XssReflectedRule()
+    rule = get_rule("XSS-01")
     point = _point(base_url, "/xss", param="q", original="hello", base_query={"q": "hello"})
     findings = rule.detect(_ctx(profile, http, point))
     assert findings[0].verdict == "suspected"
@@ -65,7 +65,7 @@ def test_xss_rule(base_url, profile):
 
 def test_xss_rule_no_signal_when_escaped(base_url, profile):
     http = HttpClient(profile)
-    rule = XssReflectedRule()
+    rule = get_rule("XSS-01")
     point = _point(base_url, "/safe", param="q", original="hello", base_query={"q": "hello"})
     findings = rule.detect(_ctx(profile, http, point))
     assert findings[0].verdict == "no_signal"
@@ -73,7 +73,7 @@ def test_xss_rule_no_signal_when_escaped(base_url, profile):
 
 def test_active_rule_undetermined_on_login_redirect(base_url, profile):
     http = HttpClient(profile)
-    rule = SqliErrorRule()
+    rule = get_rule("SQLI-01")
     point = _point(base_url, "/protected", param="id", original="1", base_query={"id": "1"})
     findings = rule.detect(_ctx(profile, http, point))
     assert findings[0].verdict == "undetermined"
