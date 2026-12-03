@@ -16,7 +16,7 @@ import yaml
 
 from .models import Risk, RuleConfig
 
-VALID_KINDS = {"passive", "active"}
+VALID_KINDS = {"passive", "active", "upload"}
 VALID_SEVERITIES = {r.value for r in Risk}
 
 

@@ -1,0 +1,9 @@
+rule_id: FILE-01
+name: Insecure file upload
+kind: upload
+enabled: true
+severity: high
+priority: 55
+description: 上传无害的 HTML 探测文件，检测上传接口是否接受非白名单的文本类型。
+remediation: 白名单 + magic bytes 校验；服务端重命名；上传目录移出 Web 根；公开读取必须鉴权。
+match_patterns: []

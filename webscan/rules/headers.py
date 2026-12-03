@@ -21,6 +21,14 @@ DEFAULT_HEADERS = [
 
 _HSTS = "strict-transport-security"
 
+_HEADER_RISK = {
+    "content-security-policy": "medium",
+    "x-frame-options": "medium",
+    "strict-transport-security": "medium",
+    "x-content-type-options": "low",
+    "referrer-policy": "low",
+}
+
 _HEADER_REMEDIATION = {
     "x-frame-options": "设置 X-Frame-Options（如 DENY/SAMEORIGIN）防止页面被嵌入导致点击劫持",
     "x-content-type-options": "设置 X-Content-Type-Options: nosniff，禁止浏览器对响应做 MIME 嗅探",
@@ -51,7 +59,7 @@ class SecurityHeadersRule(PassiveRule):
         return Finding(
             rule_id=self.meta.rule_id,
             vuln_type="security_misconfiguration",
-            risk=self.meta.risk.value,
+            risk=_HEADER_RISK.get(header, self.meta.risk.value),
             confidence=self.meta.confidence.value,
             verdict="suspected",
             method="GET",

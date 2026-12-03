@@ -7,32 +7,55 @@ the configs from ``rules_config/`` and calls :func:`build_rules`.
 
 from __future__ import annotations
 
-from . import headers, sqli_boolean, sqli_error, xss_reflected  # noqa: F401  (register)
-from .base import ActiveRule, PassiveRule, RULE_REGISTRY, Rule, ScanContext
+from . import (  # noqa: F401  (register)
+    csrf,
+    file_upload,
+    headers,
+    sqli_boolean,
+    sqli_error,
+    sqli_time,
+    ssrf,
+    xss_reflected,
+    xss_stored,
+)
+from .base import ActiveRule, PassiveRule, RULE_REGISTRY, Rule, ScanContext, UploadContext, UploadRule
+from .csrf import CsrfRule
+from .file_upload import FileUploadRule
 from .headers import SecurityHeadersRule
 from .sqli_boolean import SqliBooleanRule
 from .sqli_error import SqliErrorRule
+from .sqli_time import SqliTimeRule
+from .ssrf import SsrfRule
 from .xss_reflected import XssReflectedRule
+from .xss_stored import XssStoredRule
 
 __all__ = [
     "RULE_REGISTRY",
     "Rule",
     "PassiveRule",
     "ActiveRule",
+    "UploadRule",
     "ScanContext",
+    "UploadContext",
     "SecurityHeadersRule",
     "SqliErrorRule",
     "SqliBooleanRule",
+    "SqliTimeRule",
     "XssReflectedRule",
+    "XssStoredRule",
+    "SsrfRule",
+    "CsrfRule",
+    "FileUploadRule",
     "build_rules",
     "get_rule",
 ]
 
 
-def build_rules(configs) -> tuple[list[PassiveRule], list[ActiveRule]]:
+def build_rules(configs):
     """Instantiate every enabled rule from its config, sorted by priority."""
     passive: list[PassiveRule] = []
     active: list[ActiveRule] = []
+    upload: list[UploadRule] = []
     for config in sorted(configs, key=lambda c: (c.priority, c.rule_id)):
         if not config.enabled:
             continue
@@ -42,9 +65,11 @@ def build_rules(configs) -> tuple[list[PassiveRule], list[ActiveRule]]:
         instance = cls(config)
         if config.kind == "passive":
             passive.append(instance)
+        elif config.kind == "upload":
+            upload.append(instance)
         else:
             active.append(instance)
-    return passive, active
+    return passive, active, upload
 
 
 def get_rule(rule_id: str, configs=None):

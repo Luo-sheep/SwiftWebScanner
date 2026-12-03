@@ -53,7 +53,10 @@ class TargetProfile:
     cookies: dict[str, str] = field(default_factory=dict)
     headers: dict[str, str] = field(default_factory=dict)
     rules: list[str] = field(
-        default_factory=lambda: ["HDR-01", "SQLI-01", "SQLI-02", "XSS-01"]
+        default_factory=lambda: [
+            "HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03",
+            "XSS-01", "XSS-02", "SSRF-01", "FILE-01",
+        ]
     )
 
     def to_dict(self) -> dict[str, Any]:
@@ -69,6 +72,8 @@ class RequestSpec:
     params: dict[str, str] = field(default_factory=dict)
     data: dict[str, str] = field(default_factory=dict)
     headers: dict[str, str] = field(default_factory=dict)
+    # ``files`` carries multipart file uploads: {field: (filename, bytes, mime)}.
+    files: Any = None
 
 
 @dataclass
@@ -101,6 +106,8 @@ class Form:
     hidden: dict[str, str]
     source_url: str
     fixed: dict[str, str] = field(default_factory=dict)
+    # Names of ``<input type="file">`` fields; tested by the upload rule.
+    files: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -124,6 +131,9 @@ class ParamPoint:
     base_query: dict[str, str]
     base_form: dict[str, str]
     original_value: str
+    # The page the parameter was discovered on; used by rules that need to
+    # read the result back after a state-changing write (e.g. stored XSS).
+    source_url: str = ""
 
     def build_request(self, value: str) -> RequestSpec:
         """Return a request that is identical to the original except for this
@@ -141,6 +151,28 @@ class ParamPoint:
 
     def key(self) -> tuple[str, str, str, str]:
         return (self.method, self.url, self.location, self.param)
+
+
+@dataclass
+class UploadPoint:
+    """One ``<input type="file">`` field plus enough context to rebuild it."""
+
+    method: str
+    url: str
+    field: str
+    base_form: dict[str, str]
+    source_url: str = ""
+
+    def build_request(self, filename: str, content: bytes, mime: str) -> RequestSpec:
+        return RequestSpec(
+            method=self.method,
+            url=self.url,
+            data=dict(self.base_form),
+            files={self.field: (filename, content, mime)},
+        )
+
+    def key(self) -> tuple[str, str, str]:
+        return (self.method, self.url, self.field)
 
 
 @dataclass(frozen=True)

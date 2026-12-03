@@ -1,0 +1,12 @@
+rule_id: SQLI-03
+name: SQL injection (time-based blind)
+kind: active
+enabled: true
+severity: high
+priority: 35
+description: 通过时间延迟 payload 检测响应时间是否显著变长，用于识别不显错的盲注场景。
+remediation: 使用参数化查询/预编译语句；对输入做类型与白名单校验；最小化数据库账号权限。
+match_patterns:
+  - "1' AND SLEEP(3)-- -"
+  - "1' AND pg_sleep(3)-- -"
+  - "1'; WAITFOR DELAY '0:0:3'-- -"

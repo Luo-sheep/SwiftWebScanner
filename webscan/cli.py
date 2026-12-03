@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
         return 3
 
     if args.dry_run:
-        http, pages, points = plan_scan(profile)
+        http, pages, points, upload_points = plan_scan(profile)
         print(f"target: {profile.base_url}")
         print(f"pages crawled: {len(pages)}")
         print(f"parameters found: {len(points)}")
@@ -67,6 +67,12 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"  {point.method:4} {point.location:5} {point.param:12} "
                 f"-> {point.url}"
+            )
+        print(f"upload fields found: {len(upload_points)}")
+        for upoint in upload_points:
+            print(
+                f"  {upoint.method:4} file       {upoint.field:12} "
+                f"-> {upoint.url}"
             )
         return 0
 

@@ -1,0 +1,13 @@
+rule_id: CSRF-01
+name: Missing CSRF protection on state-changing forms
+kind: passive
+enabled: true
+severity: medium
+priority: 15
+description: 检测 POST 表单是否缺少 CSRF 令牌字段，缺少则存在被跨站请求伪造的风险。
+remediation: 为每个状态变更表单生成随机会话级令牌并服务端校验；使用 SameSite Cookie 作为纵深防御。
+match_patterns:
+  - csrf
+  - authenticity_token
+  - _token
+  - token

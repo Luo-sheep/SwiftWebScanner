@@ -1,0 +1,9 @@
+rule_id: XSS-02
+name: Stored cross-site scripting
+kind: active
+enabled: true
+severity: medium
+priority: 45
+description: 通过表单写入唯一标记，再读取页面检测标记是否被未编码回显，识别存储型跨站脚本。
+remediation: 对输出到 HTML 的变量做上下文相关编码；富文本使用白名单过滤；配置 CSP。
+match_patterns: []

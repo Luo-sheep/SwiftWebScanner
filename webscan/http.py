@@ -90,6 +90,7 @@ class HttpClient:
                     url=spec.url,
                     params=spec.params or None,
                     data=spec.data or None,
+                    files=spec.files or None,
                     headers={**self._default_headers, **spec.headers},
                     timeout=self.timeout,
                     allow_redirects=False,

@@ -27,7 +27,6 @@ SKIP_SUBSTR = ("logout", "logoff", "signout", "sign-out", "delete", "remove")
 SKIP_SCHEMES = {"mailto:", "javascript:", "tel:", "data:"}
 # Input types that are fixed submission fields (sent but never mutated).
 FIXED_INPUT_TYPES = {"submit", "reset", "button", "image"}
-SKIP_INPUT_TYPES = {"file"}
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
@@ -50,6 +49,7 @@ def _parse_html(body: str, source_url: str) -> tuple[list[str], list[Form]]:
         fields: dict[str, str] = {}
         hidden: dict[str, str] = {}
         fixed: dict[str, str] = {}
+        files: list[str] = []
 
         for inp in form_tag.find_all("input"):
             name = inp.get("name")
@@ -59,8 +59,8 @@ def _parse_html(body: str, source_url: str) -> tuple[list[str], list[Form]]:
             value = inp.get("value", "")
             if itype in FIXED_INPUT_TYPES:
                 fixed[name] = value
-            elif itype in SKIP_INPUT_TYPES:
-                continue
+            elif itype == "file":
+                files.append(name)
             elif itype == "hidden":
                 hidden[name] = value
             elif itype in ("radio", "checkbox"):
@@ -96,6 +96,7 @@ def _parse_html(body: str, source_url: str) -> tuple[list[str], list[Form]]:
                 fields=fields,
                 hidden=hidden,
                 fixed=fixed,
+                files=files,
                 source_url=source_url,
             )
         )

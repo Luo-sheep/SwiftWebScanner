@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
-from .models import Page, ParamPoint
+from .models import Page, ParamPoint, UploadPoint
 
 SKIP_PARAM_NAMES = {"submit", "reset", "button", "cancel", "logout", "action"}
 
@@ -38,6 +38,7 @@ def build_param_points(pages: list[Page]) -> list[ParamPoint]:
                 base_query=dict(query),
                 base_form={},
                 original_value=value,
+                source_url=page.url,
             )
             points[point.key()] = point
 
@@ -59,6 +60,7 @@ def build_param_points(pages: list[Page]) -> list[ParamPoint]:
                         base_query=dict(action_query),
                         base_form=dict(all_fields),
                         original_value=value,
+                        source_url=form.source_url,
                     )
                 else:
                     point = ParamPoint(
@@ -69,7 +71,34 @@ def build_param_points(pages: list[Page]) -> list[ParamPoint]:
                         base_query={**action_query, **all_fields},
                         base_form={},
                         original_value=value,
+                        source_url=form.source_url,
                     )
+                points[point.key()] = point
+
+    return list(points.values())
+
+
+def build_upload_points(pages: list[Page]) -> list[UploadPoint]:
+    """Collect every ``<input type="file">`` field, de-duplicated by
+    (method, url, field). Hidden/fixed fields are carried in ``base_form`` so a
+    rebuilt upload request still submits CSRF tokens etc."""
+    points: dict[tuple, UploadPoint] = {}
+
+    for page in pages:
+        for form in page.forms:
+            if not form.files:
+                continue
+            action_query = _query_dict(form.action)
+            action_url = _without_query(form.action)
+            base_form = {**form.hidden, **form.fields, **form.fixed}
+            for field in form.files:
+                point = UploadPoint(
+                    method=form.method,
+                    url=action_url,
+                    field=field,
+                    base_form=dict(base_form),
+                    source_url=form.source_url,
+                )
                 points[point.key()] = point
 
     return list(points.values())

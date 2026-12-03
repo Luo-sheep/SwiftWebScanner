@@ -21,6 +21,7 @@ from ..models import (
     RuleConfig,
     RuleMeta,
     TargetProfile,
+    UploadPoint,
 )
 
 # Populated automatically by ``Rule.__init_subclass__``.
@@ -52,6 +53,18 @@ class ScanContext:
         """
         baseline_value = self.point.original_value if value is None else value
         return [self.send(baseline_value) for _ in range(count)]
+
+
+@dataclass
+class UploadContext:
+    """Everything an upload rule needs to test one ``<input type="file">``."""
+
+    profile: TargetProfile
+    http: HttpClient
+    point: UploadPoint
+
+    def send(self, filename: str, content: bytes, mime: str) -> ResponseRecord:
+        return self.http.request(self.point.build_request(filename, content, mime))
 
 
 class Rule:
@@ -96,6 +109,11 @@ class ActiveRule(Rule):
         raise NotImplementedError
 
 
+class UploadRule(Rule):
+    def detect(self, ctx: UploadContext) -> list[Finding]:
+        raise NotImplementedError
+
+
 def undetermined_finding(
     meta: RuleMeta,
     ctx: ScanContext,
@@ -127,6 +145,11 @@ def _vuln_type(meta: RuleMeta) -> str:
         "HDR-01": "security_misconfiguration",
         "SQLI-01": "sql_injection",
         "SQLI-02": "sql_injection",
+        "SQLI-03": "sql_injection",
         "XSS-01": "xss",
+        "XSS-02": "xss",
+        "SSRF-01": "ssrf",
+        "CSRF-01": "csrf",
+        "FILE-01": "file_upload",
     }
     return mapping.get(meta.rule_id, "unknown")

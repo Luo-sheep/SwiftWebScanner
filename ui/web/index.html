@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>webscan · Web 应用安全检测控制台</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">WS</div>
+        <div>
+          <h1>webscan <span>安全检测控制台</span></h1>
+          <p class="subtitle">课程演示版 · 白盒可解释检测 · 仅限本机授权范围 (127.0.0.1 / localhost)</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="mode-pill" class="mode-pill hidden"></span>
+        <button id="theme-toggle" class="btn btn-ghost" type="button" title="切换深浅色主题">
+          <span id="theme-label">切换浅色模式</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="command-card">
+      <form id="scan-form" class="url-bar">
+        <div class="url-input-wrap">
+          <span class="url-prefix">TARGET</span>
+          <input
+            id="base-url"
+            type="text"
+            placeholder="输入本机目标地址，例如 http://127.0.0.1:8766"
+            value="http://127.0.0.1:8766"
+            autocomplete="off"
+            required
+          >
+        </div>
+        <button id="btn-plan" class="btn btn-secondary" type="button">预览计划 (Dry-Run)</button>
+        <button id="btn-scan" class="btn btn-primary" type="submit">开始检测</button>
+      </form>
+
+      <div class="quick-rows">
+        <div class="quick-group">
+          <span class="group-label">快捷靶场</span>
+          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:8766">内置演示靶场 (8766)</button>
+          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:4280">DVWA (4280)</button>
+          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:5173">course-sec-lab 前端 (5173)</button>
+          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:3000">course-sec-lab 后端 (3000)</button>
+        </div>
+        <div class="quick-group" id="saved-reports-group">
+          <span class="group-label">历史报告回放</span>
+          <span class="muted-hint" id="reports-loading">加载中…</span>
+        </div>
+      </div>
+
+      <details class="advanced-drawer" id="advanced-drawer">
+        <summary>高级配置（Profile 预设 / 深度 / 速率 / 规则勾选 / Cookie）</summary>
+        <div class="advanced-grid">
+          <label class="field">
+            <span>Profile 预设</span>
+            <select id="profile-select">
+              <option value="">-- 自定义配置 --</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>最大爬取深度</span>
+            <input id="max-depth" type="number" min="0" max="5" value="2">
+          </label>
+          <label class="field">
+            <span>速率限制 (req/s)</span>
+            <input id="rate-per-sec" type="number" min="0" max="100" step="0.5" value="5">
+          </label>
+          <label class="field">
+            <span>请求预算上限</span>
+            <input id="max-requests" type="number" min="1" max="10000" value="500">
+          </label>
+          <label class="field field-wide">
+            <span>会话 Cookie（可选，仅驻留内存不落盘，格式：k1=v1; k2=v2）</span>
+            <input id="cookies-input" type="text" placeholder="例如 PHPSESSID=...; security=low" autocomplete="off">
+          </label>
+        </div>
+        <div class="rules-picker">
+          <span class="group-label">启用规则</span>
+          <div id="rules-checkboxes" class="rules-grid"></div>
+        </div>
+      </details>
+    </section>
+
+    <div id="status-banner" class="banner hidden"></div>
+
+    <section id="plan-panel" class="panel hidden">
+      <div class="panel-head">
+        <div>
+          <h2>执行计划预览 (Dry-Run)</h2>
+          <p id="plan-summary" class="panel-sub"></p>
+        </div>
+        <button id="close-plan" class="btn btn-ghost btn-sm" type="button">收起</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>方法</th>
+              <th>位置</th>
+              <th>参数名</th>
+              <th>URL</th>
+            </tr>
+          </thead>
+          <tbody id="plan-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <main id="dashboard" class="hidden">
+      <section class="run-meta-bar">
+        <div class="run-meta-left">
+          <span id="run-status-badge" class="status-badge">completed</span>
+          <span id="run-target" class="meta-target"></span>
+          <span id="run-time" class="meta-time"></span>
+        </div>
+        <div class="export-group">
+          <a id="export-json" class="btn btn-ghost btn-sm" href="#" download>导出 JSON</a>
+          <a id="export-html" class="btn btn-ghost btn-sm" href="#" download>导出 HTML</a>
+          <a id="export-md" class="btn btn-ghost btn-sm" href="#" download>导出 Markdown</a>
+        </div>
+      </section>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">爬取页面</span>
+          <strong id="kpi-pages" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">发现参数</span>
+          <strong id="kpi-params" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">总请求数</span>
+          <strong id="kpi-requests" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card kpi-alert">
+          <span class="kpi-label">疑似发现</span>
+          <strong id="kpi-findings" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card kpi-ok">
+          <span class="kpi-label">已测未命中</span>
+          <strong id="kpi-nosignal" class="kpi-value">0</strong>
+        </div>
+      </section>
+
+      <section class="charts-grid">
+        <div class="panel chart-card">
+          <h3>风险等级分布</h3>
+          <div class="donut-wrap">
+            <svg id="risk-donut" viewBox="0 0 180 180" class="donut-svg"></svg>
+            <div id="risk-legend" class="donut-legend"></div>
+          </div>
+        </div>
+        <div class="panel chart-card">
+          <h3>规则命中分布</h3>
+          <div id="rule-bars" class="bar-list"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="tabs-bar">
+          <div class="tabs">
+            <button class="tab-btn active" type="button" data-tab="findings">漏洞与风险明细 (<span id="tab-findings-count">0</span>)</button>
+            <button class="tab-btn" type="button" data-tab="audit">脱敏审计日志流 (<span id="tab-audit-count">0</span>)</button>
+          </div>
+          <div class="filter-bar" id="findings-filters">
+            <div class="risk-pills" id="risk-filter-pills">
+              <button class="pill active" type="button" data-risk="all">全部</button>
+              <button class="pill" type="button" data-risk="high">高危</button>
+              <button class="pill" type="button" data-risk="medium">中危</button>
+              <button class="pill" type="button" data-risk="low">低危</button>
+              <button class="pill" type="button" data-risk="informational">提示</button>
+            </div>
+            <input id="finding-search" class="search-input" type="search" placeholder="筛选 URL / 参数 / 规则…">
+          </div>
+          <div class="filter-bar hidden" id="audit-filters">
+            <input id="audit-search" class="search-input" type="search" placeholder="筛选日志 URL / 规则 / 状态码…">
+          </div>
+        </div>
+
+        <div id="tab-findings" class="tab-content">
+          <div id="findings-list" class="findings-list"></div>
+        </div>
+
+        <div id="tab-audit" class="tab-content hidden">
+          <div class="table-wrap audit-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>方法</th>
+                  <th>状态码</th>
+                  <th>规则</th>
+                  <th>耗时 (ms)</th>
+                  <th>判定</th>
+                  <th>脱敏 URL</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section id="empty-state" class="empty-state">
+      <div class="empty-icon">🛡️</div>
+      <h2>准备就绪</h2>
+      <p>在上方输入本机靶场地址（如 <code>http://127.0.0.1:4280</code>）发起实时检测，或点击<strong>历史报告回放</strong>即时查看已归档的扫描结果。</p>
+    </section>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

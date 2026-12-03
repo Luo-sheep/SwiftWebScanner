@@ -59,7 +59,13 @@ def from_dict(data: dict[str, Any]) -> TargetProfile:
     if not all(isinstance(p, str) and p.startswith("/") for p in allowed_paths):
         raise ConfigError("profile.allowed_paths must be a list of paths starting with '/'")
 
-    rules = data.get("rules", ["HDR-01", "SQLI-01", "SQLI-02", "XSS-01"])
+    rules = data.get(
+        "rules",
+        [
+            "HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03",
+            "XSS-01", "XSS-02", "SSRF-01", "FILE-01",
+        ],
+    )
     if not isinstance(rules, list) or not all(isinstance(r, str) for r in rules):
         raise ConfigError("profile.rules must be a list of rule ids")
     _validate_rule_ids(rules)

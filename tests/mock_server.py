@@ -9,7 +9,12 @@ from __future__ import annotations
 
 import html
 import http.server
+import time
 import urllib.parse
+import urllib.request
+
+# In-memory store for the stored-XSS endpoint (test-session scoped).
+STORED_COMMENTS: list[str] = []
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
@@ -32,15 +37,25 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         self._route("POST")
 
+    def _read_body(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        return self.rfile.read(length)
+
     def _route(self, method):
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
         query = dict(urllib.parse.parse_qsl(parsed.query, keep_blank_values=True))
         form = {}
+        raw_body = b""
         if method == "POST":
-            length = int(self.headers.get("Content-Length") or 0)
-            raw = self.rfile.read(length).decode("utf-8", "replace")
-            form = dict(urllib.parse.parse_qsl(raw, keep_blank_values=True))
+            raw_body = self._read_body()
+            ctype = self.headers.get("Content-Type", "")
+            if "multipart/form-data" not in ctype:
+                form = dict(
+                    urllib.parse.parse_qsl(
+                        raw_body.decode("utf-8", "replace"), keep_blank_values=True
+                    )
+                )
         params = query or form
 
         if path == "/":
@@ -49,9 +64,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 "<html><body>"
                 "<a href='/sqli_error?id=1'>sqli_error</a> "
                 "<a href='/sqli_bool?id=1'>sqli_bool</a> "
+                "<a href='/sqli_time?id=1'>sqli_time</a> "
+                "<a href='/ssrf?url=about:blank'>ssrf</a> "
                 "<a href='/xss?q=hello'>xss</a> "
+                "<a href='/stored_xss'>stored_xss</a> "
                 "<a href='/safe?q=hello'>safe</a> "
                 "<a href='/headers'>headers</a> "
+                "<a href='/csrf'>csrf</a> "
+                "<a href='/csrf_protected'>csrf_protected</a> "
+                "<a href='/upload'>upload</a> "
                 "<a href='/protected?id=1'>protected</a> "
                 "<a href='http://evil.example/'>external</a> "
                 "<form action='/sqli_bool' method='GET'>"
@@ -76,12 +97,92 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 self._respond(200, "<html><body>No results.</body></html>")
             else:
                 self._respond(200, "<html><body>User ID exists in the database.</body></html>")
+        elif path == "/sqli_time":
+            value = (params.get("id") or "").lower()
+            if "sleep(" in value or "pg_sleep" in value or "waitfor delay" in value:
+                time.sleep(3)
+                self._respond(200, "<html><body>slow query done</body></html>")
+            else:
+                self._respond(200, "<html><body>fast query done</body></html>")
+        elif path == "/ssrf":
+            target = params.get("url", "")
+            if not target:
+                self._respond(400, "missing url")
+                return
+            try:
+                allowed_hosts = {"127.0.0.1", "localhost"}
+                host = urllib.parse.urlsplit(target).hostname
+                if host not in allowed_hosts:
+                    self._respond(200, "blocked")
+                    return
+                with urllib.request.urlopen(target, timeout=3) as resp:
+                    body = resp.read().decode("utf-8", "replace")
+                self._respond(200, body)
+            except Exception:
+                self._respond(200, "fetch failed")
+        elif path == "/ssrf-canary":
+            self._respond(200, "SSRF_CANARY_HIT")
         elif path == "/xss":
             self._respond(200, f"<html><body><p>{params.get('q', '')}</p></body></html>")
         elif path == "/safe":
             self._respond(
                 200, f"<html><body><p>{html.escape(params.get('q', ''))}</p></body></html>"
             )
+        elif path == "/stored_xss":
+            if method == "POST":
+                comment = form.get("comment", "")
+                if comment:
+                    STORED_COMMENTS.append(comment)
+                self._respond(200, "<html><body>saved</body></html>")
+            else:
+                comments = "".join(f"<li>{c}</li>" for c in STORED_COMMENTS)
+                self._respond(
+                    200,
+                    "<html><body><ul>"
+                    + comments
+                    + "</ul>"
+                    "<form action='/stored_xss' method='POST'>"
+                    "<input type='text' name='comment' value='hello'>"
+                    "<input type='submit' name='Submit' value='Submit'></form>"
+                    "</body></html>",
+                )
+        elif path == "/csrf":
+            self._respond(
+                200,
+                "<html><body>"
+                "<form action='/csrf' method='POST'>"
+                "<input type='text' name='name' value='x'>"
+                "<input type='submit' name='Submit' value='Submit'></form>"
+                "</body></html>",
+            )
+        elif path == "/csrf_protected":
+            self._respond(
+                200,
+                "<html><body>"
+                "<form action='/csrf_protected' method='POST'>"
+                "<input type='hidden' name='csrf_token' value='abc123'>"
+                "<input type='text' name='name' value='x'>"
+                "<input type='submit' name='Submit' value='Submit'></form>"
+                "</body></html>",
+            )
+        elif path == "/upload":
+            if method == "POST":
+                raw = raw_body.decode("utf-8", "replace")
+                if "text/html" in raw:
+                    self._respond(201, "<html><body>uploaded</body></html>")
+                else:
+                    self._respond(415, "<html><body>unsupported type</body></html>")
+            else:
+                self._respond(
+                    200,
+                    "<html><body>"
+                    "<form action='/upload' method='POST' enctype='multipart/form-data'>"
+                    "<input type='file' name='file'>"
+                    "<input type='submit' name='Submit' value='Submit'></form>"
+                    "</body></html>",
+                )
+        elif path == "/upload_safe":
+            self._respond(415, "<html><body>unsupported type</body></html>")
         elif path == "/headers":
             self._respond(200, "<html><body>ok</body></html>")
         elif path == "/protected":
@@ -92,5 +193,5 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self._respond(404, "<html><body>not found</body></html>")
 
 
-def make_server():
-    return http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+def make_server(port: int = 0):
+    return http.server.ThreadingHTTPServer(("127.0.0.1", port), _Handler)

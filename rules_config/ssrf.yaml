@@ -1,0 +1,9 @@
+rule_id: SSRF-01
+name: Server-side request forgery
+kind: active
+enabled: true
+severity: medium
+priority: 50
+description: 注入指向授权主机自身的 URL，检测服务器是否代为请求并返回内部内容。
+remediation: 对出站请求做协议/主机/IP 白名单；禁用对私有地址的访问；对响应做校验。
+match_patterns: []

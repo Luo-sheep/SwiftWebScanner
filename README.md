@@ -1,6 +1,6 @@
 # webscan
 
-课程用最小化 Web 漏洞扫描器。功能范围刻意收敛：**一个同域爬虫、四条规则、三种判定、四种输出（JSON / HTML / Markdown / JSONL 审计日志）**，外加一个轻量级 Streamlit 演示控制台；不包含数据库、用户系统或自动登录。
+课程用最小化 Web 漏洞扫描器。功能范围刻意收敛：**一个同域爬虫、九条规则、三种判定、四种输出（JSON / HTML / Markdown / JSONL 审计日志）**，外加一个轻量级 Web 演示控制台（`ui/server.py`）与 Streamlit 控制台；不包含数据库、用户系统或自动登录。
 
 > 仅供在本人有授权的靶场/网站上使用。请先阅读「安全与合规」。
 
@@ -11,9 +11,14 @@
 - **参数发现**：URL query 参数 + 表单字段（GET / POST urlencoded）；隐藏字段与具名 submit 按钮随请求提交，但不作为变异参数。
 - **规则**（元数据由 `rules_config/*.yaml` 配置驱动，可单独启用/禁用）：
   - `HDR-01` 缺失安全响应头（被动）
+  - `CSRF-01` 状态变更表单缺少 CSRF 令牌（被动）
   - `SQLI-01` 报错型 SQL 注入（主动）
   - `SQLI-02` 布尔盲注（主动，多轮真/假对照 + 状态码 + 局部 Diff）
+  - `SQLI-03` 时间盲注（主动，响应时长差异）
   - `XSS-01` 反射型 XSS（主动，唯一标记，不执行脚本）
+  - `XSS-02` 存储型 XSS（主动，写入后回读检测回显）
+  - `SSRF-01` 服务端请求伪造（主动，内网 canary 探测）
+  - `FILE-01` 不安全文件上传（upload，非白名单类型探测）
 - **判定**：疑似命中 / 未观察到信号 / 无法判定（`no_signal` 计入统计但不进报告）。
 - **报告**：`report.json` + `report.html`（内嵌离线图表）+ `report.md` + `audit.jsonl`（脱敏请求审计）。
 - **安全约束**：限速、超时、请求上限、HTTP 方法白名单、禁止跨目标/跨端口重定向、Cookie 不落盘、审计日志脱敏。
@@ -95,9 +100,9 @@ webscan/
   analyzer.py       归一化/状态码+局部 Diff 判定
   engine.py         编排、去重、统计、审计
   audit.py          脱敏 JSONL 审计
-  rules/            规则基类 + 4 个实现（类自动注册）
+  rules/            规则基类 + 9 个实现（类自动注册）
   report/           JSON/HTML(Jinja2)/Markdown 报告
-rules_config/       四条规则的 YAML 元数据
+rules_config/       九条规则的 YAML 元数据
 ui/app.py           Streamlit 控制台
 scripts/            demo_scan.py、benchmark.py
 docs/               architecture_decisions.md、quantitative_results.md
@@ -112,7 +117,7 @@ source .venv/bin/activate
 python -m pytest -q
 ```
 
-测试自带本地 mock 靶场（`tests/mock_server.py`），不依赖外部网络，覆盖：范围校验（含端口）、爬虫（含 submit 保留、预算中止）、参数提取、归一化/登录识别、四条规则、HTTP 客户端（方法白名单、重试、307）、规则配置加载、CLI 端到端。
+测试自带本地 mock 靶场（`tests/mock_server.py`），不依赖外部网络，覆盖：范围校验（含端口）、爬虫（含 submit 保留、预算中止）、参数提取、归一化/登录识别、九条规则、HTTP 客户端（方法白名单、重试、307）、规则配置加载、CLI 端到端。
 
 ## 安全与合规
 

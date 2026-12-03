@@ -137,11 +137,14 @@ def _run_dry(profile):
         st.error(f"目标配置不合法：{exc}")
         return
     with st.spinner("正在爬取并分析目标…"):
-        http, pages, points = plan_scan(profile)
+        http, pages, points, upload_points = plan_scan(profile)
     st.subheader("执行计划预览")
     st.markdown(f"**目标**：`{profile.base_url}`")
     st.markdown(f"**启用规则**：{', '.join(profile.rules)}")
-    st.markdown(f"**爬取页面**：{len(pages)}　**参数**：{len(points)}")
+    st.markdown(
+        f"**爬取页面**：{len(pages)}　**参数**：{len(points)}　"
+        f"**上传字段**：{len(upload_points)}"
+    )
     if points:
         st.table(
             [
