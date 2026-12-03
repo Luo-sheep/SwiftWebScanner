@@ -35,7 +35,7 @@ def test_serves_static_index_and_assets(ui_url):
 
 def test_meta_and_saved_report_loading(ui_url):
     meta = requests.get(f"{ui_url}/api/meta", timeout=5).json()
-    assert len(meta["rules"]) >= 4
+    assert len(meta["rules"]) == 9
     assert any(r["name"] == "demo" for r in meta["reports"])
 
     demo = requests.get(f"{ui_url}/api/reports/demo", timeout=5)
@@ -69,7 +69,10 @@ def test_live_plan_scan_and_export(ui_url, base_url):
         timeout=10,
     )
     assert plan.status_code == 200
-    assert len(plan.json()["pages"]) >= 1
+    plan_data = plan.json()
+    assert len(plan_data["pages"]) >= 1
+    assert "upload_points" in plan_data
+    assert len(plan_data["upload_points"]) >= 1
 
     scan = requests.post(
         f"{ui_url}/api/scan",

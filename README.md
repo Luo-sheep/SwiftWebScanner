@@ -53,7 +53,10 @@ python scripts/demo_scan.py
 # 量化基准测试（打印数据表）
 python scripts/benchmark.py
 
-# 轻量 Web 控制台
+# 轻量 Web 演示控制台（推荐，内置演示靶场 8766）
+python ui/server.py --port 8765
+
+# Streamlit 控制台
 streamlit run ui/app.py
 ```
 

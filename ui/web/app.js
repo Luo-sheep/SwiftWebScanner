@@ -7,8 +7,24 @@ const RISK_META = {
 
 const VULN_TYPE_CN = {
   sql_injection: "SQL 注入",
+  xss: "跨站脚本 (XSS)",
   xss_reflected: "反射型 XSS",
+  csrf: "跨站请求伪造 (CSRF)",
+  ssrf: "服务端请求伪造 (SSRF)",
+  file_upload: "不安全文件上传",
   security_misconfiguration: "安全响应头缺失",
+};
+
+const TECHNIQUE_CN = {
+  "error-based": "报错注入",
+  "boolean-blind": "布尔盲注",
+  "time-based": "时间盲注",
+  reflected: "反射型",
+  stored: "存储型",
+  passive: "被动检测",
+  "canary-probe": "回调探测",
+  upload: "文件上传",
+  "multipart-upload": "文件上传",
 };
 
 const VERDICT_CN = {
@@ -186,20 +202,30 @@ async function runDryPlan() {
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     $("plan-panel").classList.remove("hidden");
     $("empty-state").classList.add("hidden");
-    $("plan-summary").textContent = `目标 ${data.target} · 发现 ${data.pages.length} 个页面、${data.points.length} 个参数点（消耗 ${data.requests} 次请求）`;
+    const uploadPoints = data.upload_points || [];
+    $("plan-summary").textContent = `目标 ${data.target} · 发现 ${data.pages.length} 个页面、${data.points.length} 个参数点、${uploadPoints.length} 个上传点（消耗 ${data.requests} 次请求）`;
+    const rowsHtml = [
+      ...data.points.map(
+        (pt) => `<tr>
+          <td><code>${esc(pt.method)}</code></td>
+          <td>${esc(pt.location)}</td>
+          <td><code>${esc(pt.param)}</code></td>
+          <td class="mono-cell">${esc(pt.url)}</td>
+        </tr>`
+      ),
+      ...uploadPoints.map(
+        (up) => `<tr>
+          <td><code>${esc(up.method)}</code></td>
+          <td>file-upload</td>
+          <td><code>${esc(up.field)}</code></td>
+          <td class="mono-cell">${esc(up.url)}</td>
+        </tr>`
+      ),
+    ].join("");
     const tbody = $("plan-tbody");
-    tbody.innerHTML = data.points.length
-      ? data.points
-          .map(
-            (pt) => `<tr>
-              <td><code>${esc(pt.method)}</code></td>
-              <td>${esc(pt.location)}</td>
-              <td><code>${esc(pt.param)}</code></td>
-              <td class="mono-cell">${esc(pt.url)}</td>
-            </tr>`
-          )
-          .join("")
-      : '<tr><td colspan="4" class="muted-hint">未发现可测试参数点（仍可执行被动安全头检测）。</td></tr>';
+    tbody.innerHTML =
+      rowsHtml ||
+      '<tr><td colspan="4" class="muted-hint">未发现可测试参数点（仍可执行被动安全头检测）。</td></tr>';
     setBanner("", "");
   } catch (err) {
     setBanner("error", err.message);
@@ -263,6 +289,7 @@ function renderResult(source, report, audit) {
   const stats = report.stats || {};
   $("kpi-pages").textContent = stats.pages ?? 0;
   $("kpi-params").textContent = stats.params ?? 0;
+  $("kpi-uploads").textContent = stats.uploads ?? 0;
   $("kpi-requests").textContent = stats.requests ?? 0;
   $("kpi-findings").textContent = stats.findings ?? 0;
   $("kpi-nosignal").textContent = stats.no_signal ?? 0;
@@ -367,6 +394,8 @@ function renderFindingsList() {
       const meta = RISK_META[riskKey] || RISK_META.informational;
       const riskLabel = f.verdict === "undetermined" ? "无法判定" : meta.label;
       const vulnLabel = VULN_TYPE_CN[f.vuln_type] || f.vuln_type || "";
+      const techLabel = TECHNIQUE_CN[f.technique] || f.technique || "";
+      const techBadge = techLabel ? `<span class="tech-tag">${esc(techLabel)}</span>` : "";
       const verdictLabel = VERDICT_CN[f.verdict] || f.verdict || "-";
       const evidenceText =
         typeof f.evidence === "string"
@@ -391,6 +420,7 @@ function renderFindingsList() {
             <code>${esc(f.id || "")}</code>
             <span>${esc(f.rule_id || "")}</span>
             <span>${esc(vulnLabel)}</span>
+            ${techBadge}
           </div>
           <span class="finding-url">${esc(f.method || "")} ${esc(f.url || "(站点级)")}</span>
         </summary>
@@ -482,6 +512,21 @@ function bindEvents() {
   $("audit-search").addEventListener("input", (e) => {
     state.auditQuery = e.target.value;
     renderAuditTable();
+  });
+
+  $("rules-select-all").addEventListener("click", () => {
+    document.querySelectorAll('#rules-checkboxes input[type="checkbox"]').forEach((cb) => {
+      cb.checked = true;
+    });
+  });
+
+  $("rules-select-passive").addEventListener("click", () => {
+    const passiveIds = new Set(
+      (state.meta.rules || []).filter((r) => r.kind === "passive").map((r) => r.rule_id)
+    );
+    document.querySelectorAll('#rules-checkboxes input[type="checkbox"]').forEach((cb) => {
+      cb.checked = passiveIds.has(cb.value);
+    });
   });
 }
 

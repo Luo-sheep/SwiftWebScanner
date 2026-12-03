@@ -13,7 +13,7 @@
         <div class="brand-badge">WS</div>
         <div>
           <h1>webscan <span>安全检测控制台</span></h1>
-          <p class="subtitle">课程演示版 · 白盒可解释检测 · 仅限本机授权范围 (127.0.0.1 / localhost)</p>
+          <p class="subtitle">课程演示版 · 9 条规则 · 白盒可解释检测 · 仅限本机授权范围 (127.0.0.1 / localhost)</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -82,7 +82,13 @@
           </label>
         </div>
         <div class="rules-picker">
-          <span class="group-label">启用规则</span>
+          <div class="rules-head">
+            <span class="group-label">启用规则</span>
+            <div class="rules-actions">
+              <button id="rules-select-all" class="chip" type="button">全部规则</button>
+              <button id="rules-select-passive" class="chip" type="button">仅被动规则</button>
+            </div>
+          </div>
           <div id="rules-checkboxes" class="rules-grid"></div>
         </div>
       </details>
@@ -135,6 +141,10 @@
         <div class="kpi-card">
           <span class="kpi-label">发现参数</span>
           <strong id="kpi-params" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">上传点</span>
+          <strong id="kpi-uploads" class="kpi-value">0</strong>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">总请求数</span>
