@@ -1,0 +1,21 @@
+{
+  "base_url": "http://47.109.187.227:8080",
+  "allowed_hosts": ["47.109.187.227"],
+  "allowed_schemes": ["http"],
+  "allowed_paths": ["/"],
+  "max_depth": 2,
+  "max_pages": 100,
+  "max_requests": 500,
+  "rate_per_sec": 5,
+  "timeout": 10,
+  "headers": {
+    "User-Agent": "webscan/0.1.0 (course lab)"
+  },
+  "cookies": {
+    "REPLACE_WITH_SESSION_COOKIE": "REPLACE_WITH_VALUE"
+  },
+  "rules": [
+    "HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03",
+    "XSS-01", "XSS-02", "SSRF-01", "FILE-01"
+  ]
+}

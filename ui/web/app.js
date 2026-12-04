@@ -120,15 +120,51 @@ function selectedRules() {
   );
 }
 
+function targetHostname(url) {
+  try {
+    const u = new URL(url.includes("://") ? url : `http://${url}`);
+    return u.hostname || "";
+  } catch {
+    return "";
+  }
+}
+
 function collectPayload() {
+  const baseUrl = $("base-url").value.trim();
   return {
-    base_url: $("base-url").value.trim(),
+    base_url: baseUrl,
     max_depth: Number($("max-depth").value || 2),
     rate_per_sec: Number($("rate-per-sec").value || 5),
     max_requests: Number($("max-requests").value || 500),
     cookies: $("cookies-input").value.trim(),
     rules: selectedRules(),
+    allowed_hosts: [targetHostname(baseUrl)].filter(Boolean),
+    confirm_authorized: $("confirm-authorized").checked,
   };
+}
+
+function renderTargetChips(targets) {
+  const box = $("target-chips");
+  if (!targets || !targets.length) {
+    box.innerHTML = '<span class="muted-hint">无授权靶机清单（可在 authorized_targets.json 中添加）</span>';
+    return;
+  }
+  box.innerHTML = targets
+    .map((t) => {
+      const name = t.name || t.base_url || "";
+      const url = t.base_url || "";
+      const remote = !["127.0.0.1", "localhost", "::1"].includes(targetHostname(url));
+      return `<button class="chip target-chip" type="button" data-url="${esc(url)}" data-name="${esc(name)}">${esc(name)}${remote ? " · 远程" : ""}</button>`;
+    })
+    .join("");
+  box.querySelectorAll(".target-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      $("base-url").value = chip.dataset.url || "";
+      $("confirm-authorized").checked = !["127.0.0.1", "localhost", "::1"].includes(
+        targetHostname(chip.dataset.url || "")
+      );
+    });
+  });
 }
 
 function applyProfilePreset(name) {
@@ -150,6 +186,7 @@ async function loadMeta() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     state.meta = data;
+    renderTargetChips(data.authorized_targets || []);
 
     const select = $("profile-select");
     select.innerHTML = '<option value="">-- 自定义配置 --</option>';
@@ -259,11 +296,11 @@ async function runDryPlan() {
 async function runLiveScan(event) {
   event.preventDefault();
   const startedAt = Date.now();
-  setBanner("info", "正在对本机授权目标执行安全检测（已耗时 0s）…");
+  setBanner("info", "正在对授权目标执行安全检测（已耗时 0s）…");
   setBusy(true, "检测中 (0s)…");
   const timer = setInterval(() => {
     const sec = Math.floor((Date.now() - startedAt) / 1000);
-    setBanner("info", `正在对本机授权目标执行安全检测（已耗时 ${sec}s）…`);
+    setBanner("info", `正在对授权目标执行安全检测（已耗时 ${sec}s）…`);
     $("btn-scan").textContent = `检测中 (${sec}s)…`;
   }, 500);
   document.querySelectorAll(".report-chip").forEach((c) => c.classList.remove("active"));
@@ -644,15 +681,6 @@ function bindEvents() {
   $("btn-plan").addEventListener("click", runDryPlan);
   $("close-plan").addEventListener("click", () => $("plan-panel").classList.add("hidden"));
   $("profile-select").addEventListener("change", (e) => applyProfilePreset(e.target.value));
-
-  document.querySelectorAll(".target-chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      $("base-url").value = chip.dataset.url || "";
-      if (chip.dataset.rate !== undefined) {
-        $("rate-per-sec").value = chip.dataset.rate;
-      }
-    });
-  });
 
   $("clear-cat-filter").addEventListener("click", () => {
     state.categoryFilter = "all";

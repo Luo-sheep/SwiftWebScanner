@@ -51,7 +51,10 @@ def _sidebar_config():
     profile = _load_profile(selected)
 
     base_url = st.sidebar.text_input(
-        "基础 URL（仅限本地/白名单）", value=profile.base_url
+        "基础 URL（默认本机；远程/LAN 靶机需勾选授权）", value=profile.base_url
+    )
+    confirm = st.sidebar.checkbox(
+        "我拥有该目标且已获授权（远程/LAN 靶机必选）", value=False
     )
     max_depth = st.sidebar.number_input(
         "最大深度", min_value=0, max_value=5, value=profile.max_depth
@@ -71,7 +74,30 @@ def _sidebar_config():
     profile.rate_per_sec = float(rate_per_sec)
     profile.max_requests = int(max_requests)
     profile.rules = rules
+    hostname = _hostname(profile.base_url)
+    if hostname:
+        profile.allowed_hosts = [hostname]
+    st.session_state["confirm_authorized"] = confirm
     return profile
+
+
+def _hostname(url: str) -> str:
+    from urllib.parse import urlsplit
+
+    return (urlsplit(url).hostname or "").lower()
+
+
+_LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def _check_authorization(profile) -> bool:
+    hostname = _hostname(profile.base_url)
+    if hostname in _LOCAL_HOSTS:
+        return True
+    if st.session_state.get("confirm_authorized") is not True:
+        st.error("远程/LAN 靶机需先勾选「我拥有该目标且已获授权」。")
+        return False
+    return True
 
 
 def _show_metrics(result):
@@ -136,6 +162,8 @@ def _run_dry(profile):
     except (ConfigError, ScopeError) as exc:
         st.error(f"目标配置不合法：{exc}")
         return
+    if not _check_authorization(profile):
+        return
     with st.spinner("正在爬取并分析目标…"):
         http, pages, points, upload_points = plan_scan(profile)
     st.subheader("执行计划预览")
@@ -160,6 +188,8 @@ def _run_scan(profile):
     except (ConfigError, ScopeError) as exc:
         st.error(f"目标配置不合法：{exc}")
         return
+    if not _check_authorization(profile):
+        return
     with st.spinner("正在扫描（含主动规则，可能需要数十秒）…"):
         result = run_scan(profile)
     st.session_state["result"] = result
@@ -168,7 +198,7 @@ def _run_scan(profile):
 def main():
     st.set_page_config(page_title="webscan 控制台", layout="wide")
     st.title("webscan 漏洞扫描控制台")
-    st.caption("课程演示原型：仅扫描授权靶场（127.0.0.1 / localhost）")
+    st.caption("课程演示原型：默认本机；远程/LAN 靶机需勾选授权")
 
     profile = _sidebar_config()
 

@@ -13,7 +13,7 @@
         <div class="brand-badge">WS</div>
         <div>
           <h1>webscan <span>安全检测控制台</span></h1>
-          <p class="subtitle">课程演示版 · 9 条规则 · 白盒可解释检测 · 仅限本机授权范围 (127.0.0.1 / localhost)</p>
+          <p class="subtitle">课程演示版 · 9 条规则 · 白盒可解释检测 · 默认本机；远程/局域网靶机需显式授权</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -31,23 +31,24 @@
           <input
             id="base-url"
             type="text"
-            placeholder="输入本机目标地址，例如 http://127.0.0.1:8766"
+            placeholder="输入目标地址（本机或已授权远程，例如 http://127.0.0.1:8766）"
             value="http://127.0.0.1:8766"
             autocomplete="off"
             required
           >
         </div>
+        <label class="authz-check" title="远程/LAN 靶机必选">
+          <input id="confirm-authorized" type="checkbox">
+          <span>我拥有该目标且已获授权</span>
+        </label>
         <button id="btn-plan" class="btn btn-secondary" type="button">预览计划 (Dry-Run)</button>
         <button id="btn-scan" class="btn btn-primary" type="submit">开始检测</button>
       </form>
 
       <div class="quick-rows">
         <div class="quick-group">
-          <span class="group-label">快捷靶场</span>
-          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:8766" data-rate="0">内置演示靶场 (8766)</button>
-          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:4280" data-rate="5">DVWA (4280)</button>
-          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:5173" data-rate="5">course-sec-lab 前端 (5173)</button>
-          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:3000" data-rate="5">course-sec-lab 后端 (3000)</button>
+          <span class="group-label">授权靶机清单</span>
+          <div id="target-chips" class="quick-group-inline"><span class="muted-hint">加载中…</span></div>
         </div>
         <div class="quick-group" id="saved-reports-group">
           <span class="group-label">历史报告回放</span>
@@ -234,7 +235,7 @@
     <section id="empty-state" class="empty-state">
       <div class="empty-icon">🛡️</div>
       <h2>准备就绪</h2>
-      <p>在上方输入本机靶场地址（如 <code>http://127.0.0.1:4280</code>）发起实时检测，或点击<strong>历史报告回放</strong>即时查看已归档的扫描结果。</p>
+      <p>在上方输入授权靶机地址（本机如 <code>http://127.0.0.1:4280</code>，或已获授权的远程地址）发起实时检测；远程/LAN 靶机需勾选「我拥有该目标且已获授权」。也可点击<strong>历史报告回放</strong>查看已归档结果。</p>
     </section>
   </div>
 

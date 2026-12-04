@@ -36,6 +36,8 @@ PROFILES_DIR = SCANNER_ROOT / "profiles"
 REPORTS_DIR = SCANNER_ROOT / "reports"
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+REMOTE_SCAN_DEFAULT_RATE = 5.0
+AUTHORIZED_TARGETS_FILE = SCANNER_ROOT / "authorized_targets.json"
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
@@ -82,7 +84,18 @@ def _parse_cookies(raw: Any) -> dict[str, str]:
     return cookies
 
 
-def _build_local_profile(payload: dict[str, Any]) -> TargetProfile:
+def _load_authorized_targets() -> list[dict[str, Any]]:
+    """Candidate list of authorized targets, shown in the UI as quick chips."""
+    try:
+        data = json.loads(AUTHORIZED_TARGETS_FILE.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            return [t for t in data if isinstance(t, dict)]
+    except (OSError, json.JSONDecodeError):
+        pass
+    return []
+
+
+def _build_profile(payload: dict[str, Any]) -> TargetProfile:
     base_url = str(payload.get("base_url") or "").strip()
     if not base_url:
         raise ValidationError("请输入目标 URL（例如 http://127.0.0.1:4280）")
@@ -90,12 +103,30 @@ def _build_local_profile(payload: dict[str, Any]) -> TargetProfile:
     parsed = urlparse(base_url)
     scheme = (parsed.scheme or "").lower()
     hostname = (parsed.hostname or "").lower()
-    if scheme not in {"http", "https"} or hostname not in LOCAL_HOSTS:
-        raise ValidationError("仅允许检测本机授权地址（127.0.0.1 / localhost）")
+    if scheme not in {"http", "https"} or not hostname:
+        raise ValidationError("目标 URL 必须是 http/https 且包含主机名")
+
+    is_local = hostname in LOCAL_HOSTS
+    if not is_local:
+        allowed_hosts = payload.get("allowed_hosts")
+        confirmed = payload.get("confirm_authorized") is True
+        declared = (
+            isinstance(allowed_hosts, list)
+            and all(isinstance(h, str) for h in allowed_hosts)
+            and hostname in allowed_hosts
+        )
+        if not (confirmed and declared):
+            raise ValidationError(
+                "远程靶机需显式授权：请在 allowed_hosts 中声明该主机，"
+                "并勾选「我拥有该目标且已获授权」后再发起扫描"
+            )
 
     try:
         max_depth = max(0, min(5, int(payload.get("max_depth", 2))))
-        rate_per_sec = max(0.0, min(100.0, float(payload.get("rate_per_sec", 5.0))))
+        raw_rate = payload.get("rate_per_sec")
+        if raw_rate is None and not is_local:
+            raw_rate = REMOTE_SCAN_DEFAULT_RATE
+        rate_per_sec = max(0.0, min(100.0, float(raw_rate if raw_rate is not None else 5.0)))
         max_requests = max(1, min(10000, int(payload.get("max_requests", 500))))
     except (TypeError, ValueError) as exc:
         raise ValidationError(f"扫描数值参数无效：{exc}") from exc
@@ -205,7 +236,8 @@ def _list_meta() -> dict[str, Any]:
                 except Exception:
                     continue
 
-    return {"rules": rules, "profiles": profiles, "reports": reports}
+    return {"rules": rules, "profiles": profiles, "reports": reports,
+            "authorized_targets": _load_authorized_targets()}
 
 
 def _scan_result_from_dict(data: dict[str, Any]) -> ScanResult:
@@ -373,7 +405,7 @@ class WebScanUIHandler(BaseHTTPRequestHandler):
 
         try:
             payload = self._read_json_body()
-            profile = _build_local_profile(payload)
+            profile = _build_profile(payload)
         except ValidationError as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             return

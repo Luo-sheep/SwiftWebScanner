@@ -7,7 +7,7 @@ import threading
 import pytest
 import requests
 
-from ui.server import create_server
+from ui.server import ValidationError, _build_profile, create_server
 
 
 @pytest.fixture()
@@ -51,7 +51,7 @@ def test_rejects_path_traversal_on_reports(ui_url):
     assert res.status_code in (400, 404)
 
 
-def test_rejects_external_host_on_plan_and_scan(ui_url):
+def test_rejects_unauthorized_remote_host_on_plan_and_scan(ui_url):
     for endpoint in ("/api/plan", "/api/scan"):
         res = requests.post(
             f"{ui_url}{endpoint}",
@@ -59,7 +59,49 @@ def test_rejects_external_host_on_plan_and_scan(ui_url):
             timeout=5,
         )
         assert res.status_code == 400
-        assert "127.0.0.1" in res.json()["error"]
+        assert "授权" in res.json()["error"]
+
+
+def test_meta_includes_authorized_targets(ui_url):
+    meta = requests.get(f"{ui_url}/api/meta", timeout=5).json()
+    targets = meta.get("authorized_targets", [])
+    assert isinstance(targets, list)
+    urls = {t.get("base_url") for t in targets}
+    assert any("47.109.187.227" in (u or "") for u in urls)
+
+
+def test_build_profile_rejects_remote_without_authorization():
+    with pytest.raises(ValidationError):
+        _build_profile({"base_url": "http://example.com"})
+
+
+def test_build_profile_rejects_remote_without_confirm():
+    with pytest.raises(ValidationError):
+        _build_profile(
+            {
+                "base_url": "http://192.168.1.10:8081",
+                "allowed_hosts": ["192.168.1.10"],
+                "confirm_authorized": False,
+            }
+        )
+
+
+def test_build_profile_accepts_authorized_remote():
+    profile = _build_profile(
+        {
+            "base_url": "http://47.109.187.227:8080",
+            "allowed_hosts": ["47.109.187.227"],
+            "confirm_authorized": True,
+        }
+    )
+    assert profile.base_url == "http://47.109.187.227:8080"
+    assert profile.allowed_hosts == ["47.109.187.227"]
+    assert profile.rate_per_sec == 5.0  # remote default rate
+
+
+def test_build_profile_allows_local_without_confirm():
+    profile = _build_profile({"base_url": "http://127.0.0.1:4280"})
+    assert profile.allowed_hosts == ["127.0.0.1"]
 
 
 def test_live_plan_scan_and_export(ui_url, base_url):
