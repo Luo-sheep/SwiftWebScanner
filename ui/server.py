@@ -217,6 +217,7 @@ def _scan_result_from_dict(data: dict[str, Any]) -> ScanResult:
         status=data.get("status", "completed"),
         stats=data.get("stats", {}),
         findings=data.get("findings", []),
+        rule_summary=data.get("rule_summary", []),
     )
 
 

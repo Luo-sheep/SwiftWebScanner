@@ -19,6 +19,91 @@ log = logging.getLogger("webscan")
 
 RISK_ORDER = {"high": 0, "medium": 1, "low": 2, "informational": 3}
 
+RULE_CATEGORY = {
+    "SQLI-01": "sql_injection",
+    "SQLI-02": "sql_injection",
+    "SQLI-03": "sql_injection",
+    "XSS-01": "xss",
+    "XSS-02": "xss",
+    "CSRF-01": "csrf",
+    "FILE-01": "file_upload",
+    "SSRF-01": "ssrf",
+    "HDR-01": "security_misconfiguration",
+}
+
+
+def _build_rule_summary(
+    all_rules: list,
+    tested_counts: dict[str, int],
+    no_signal_counts: dict[str, int],
+    findings: list[dict],
+    pages_count: int,
+    points_count: int,
+    uploads_count: int,
+    status: str,
+) -> list[dict]:
+    suspected_counts: dict[str, int] = {}
+    undetermined_counts: dict[str, int] = {}
+    for item in findings:
+        rid = item.get("rule_id", "")
+        if item.get("verdict") == "undetermined":
+            undetermined_counts[rid] = undetermined_counts.get(rid, 0) + 1
+        else:
+            suspected_counts[rid] = suspected_counts.get(rid, 0) + 1
+
+    ordered = sorted(
+        all_rules,
+        key=lambda r: (getattr(getattr(r, "config", None), "priority", 100), r.meta.rule_id),
+    )
+    summary: list[dict] = []
+    for rule in ordered:
+        rid = rule.meta.rule_id
+        kind = getattr(rule, "kind", getattr(getattr(rule, "config", None), "kind", "active"))
+        name = getattr(getattr(rule, "config", None), "name", rid)
+        category = RULE_CATEGORY.get(rid, "other")
+        tested = tested_counts.get(rid, 0)
+        suspected = suspected_counts.get(rid, 0)
+        undetermined = undetermined_counts.get(rid, 0)
+        no_sig = no_signal_counts.get(rid, 0)
+
+        skip_reason = ""
+        if suspected > 0:
+            rule_status = "detected"
+        elif undetermined > 0:
+            rule_status = "inconclusive"
+        elif tested > 0:
+            rule_status = "clean"
+        else:
+            rule_status = "skipped"
+            if status == "canceled":
+                skip_reason = "请求预算已耗尽"
+            elif kind == "passive":
+                skip_reason = "未抓取到页面" if pages_count == 0 else "未执行"
+            elif kind == "upload":
+                skip_reason = "未发现文件上传表单" if uploads_count == 0 else "未执行"
+            else:
+                skip_reason = (
+                    "未发现可测参数点（可能为 SPA 或需登录）"
+                    if points_count == 0
+                    else "未执行"
+                )
+
+        summary.append(
+            {
+                "rule_id": rid,
+                "name": name,
+                "kind": kind,
+                "category": category,
+                "tested": tested,
+                "suspected": suspected,
+                "undetermined": undetermined,
+                "no_signal": no_sig,
+                "status": rule_status,
+                "skip_reason": skip_reason,
+            }
+        )
+    return summary
+
 
 def _rules_for(profile: TargetProfile):
     """Load rule configs, build enabled instances, and apply the profile filter."""
@@ -46,6 +131,8 @@ def run_scan(profile: TargetProfile) -> ScanResult:
     passive_rules, active_rules, upload_rules = _rules_for(profile)
 
     raw_findings: list[Finding] = []
+    tested_counts: dict[str, int] = {}
+    no_signal_counts: dict[str, int] = {}
     status = "completed"
     if http.limit_reached:
         # The crawl already exhausted the budget: report what we have.
@@ -54,13 +141,19 @@ def run_scan(profile: TargetProfile) -> ScanResult:
     # Passive rules run once per crawled response.
     for page in pages:
         for rule in passive_rules:
-            raw_findings.extend(rule.evaluate(page.response, profile))
+            rid = rule.meta.rule_id
+            tested_counts[rid] = tested_counts.get(rid, 0) + 1
+            found = rule.evaluate(page.response, profile)
+            raw_findings.extend(found)
+            if not found:
+                no_signal_counts[rid] = no_signal_counts.get(rid, 0) + 1
 
     # Active rules run once per parameter point.
     if status != "canceled":
         for point in points:
             for rule in active_rules:
-                http.rule_context = rule.meta.rule_id
+                rid = rule.meta.rule_id
+                http.rule_context = rid
                 start_index = len(http.trace)
                 ctx = ScanContext(profile=profile, http=http, point=point)
                 try:
@@ -69,7 +162,11 @@ def run_scan(profile: TargetProfile) -> ScanResult:
                     log.warning("request budget reached; stopping active scan")
                     status = "canceled"
                     break
+                tested_counts[rid] = tested_counts.get(rid, 0) + 1
                 raw_findings.extend(findings)
+                no_sig = sum(1 for f in findings if f.verdict == "no_signal")
+                if no_sig:
+                    no_signal_counts[rid] = no_signal_counts.get(rid, 0) + no_sig
                 verdict = findings[0].verdict if findings else "no_signal"
                 for trace in http.trace[start_index:]:
                     trace["verdict"] = verdict
@@ -81,7 +178,8 @@ def run_scan(profile: TargetProfile) -> ScanResult:
     if status != "canceled":
         for upoint in upload_points:
             for rule in upload_rules:
-                http.rule_context = rule.meta.rule_id
+                rid = rule.meta.rule_id
+                http.rule_context = rid
                 start_index = len(http.trace)
                 uctx = UploadContext(profile=profile, http=http, point=upoint)
                 try:
@@ -90,7 +188,11 @@ def run_scan(profile: TargetProfile) -> ScanResult:
                     log.warning("request budget reached; stopping upload scan")
                     status = "canceled"
                     break
+                tested_counts[rid] = tested_counts.get(rid, 0) + 1
                 raw_findings.extend(findings)
+                no_sig = sum(1 for f in findings if f.verdict == "no_signal")
+                if no_sig:
+                    no_signal_counts[rid] = no_signal_counts.get(rid, 0) + no_sig
                 verdict = findings[0].verdict if findings else "no_signal"
                 for trace in http.trace[start_index:]:
                     trace["verdict"] = verdict
@@ -110,6 +212,16 @@ def run_scan(profile: TargetProfile) -> ScanResult:
         "no_signal": no_signal_count,
     }
     result_findings = [f.to_dict() for f in findings]
+    rule_summary = _build_rule_summary(
+        passive_rules + active_rules + upload_rules,
+        tested_counts,
+        no_signal_counts,
+        result_findings,
+        len(pages),
+        len(points),
+        len(upload_points),
+        status,
+    )
     return ScanResult(
         tool={"name": "webscan", "version": __version__},
         target=profile.base_url,
@@ -118,6 +230,7 @@ def run_scan(profile: TargetProfile) -> ScanResult:
         status=status,
         stats=stats,
         findings=result_findings,
+        rule_summary=rule_summary,
         audit=collect_audit(http.trace, result_findings),
     )
 

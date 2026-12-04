@@ -76,6 +76,27 @@
   </div>
 </div>
 
+{% if rule_summary %}
+<h2 style="font-size:15px;margin:0 0 8px;">检测覆盖矩阵</h2>
+<table style="margin-bottom:20px;">
+<thead>
+  <tr><th>规则</th><th>名称</th><th>类别</th><th>实测点位</th><th>疑似命中</th><th>状态</th></tr>
+</thead>
+<tbody>
+{% for item in rule_summary %}
+  <tr>
+    <td><code>{{ item.rule_id|e }}</code></td>
+    <td>{{ item.name|e }}</td>
+    <td>{{ item.category|e }}</td>
+    <td>{{ item.tested }}</td>
+    <td>{{ item.suspected }}</td>
+    <td>{{ item.status|e }}{% if item.skip_reason %}（{{ item.skip_reason|e }}）{% endif %}</td>
+  </tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+
 <table>
 <thead>
   <tr><th>ID</th><th>规则</th><th>类型</th><th>风险</th><th>置信度</th><th>参数</th><th>URL</th><th>判定</th><th>证据摘要</th><th>详情</th></tr>

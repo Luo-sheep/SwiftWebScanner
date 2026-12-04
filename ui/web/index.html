@@ -44,10 +44,10 @@
       <div class="quick-rows">
         <div class="quick-group">
           <span class="group-label">快捷靶场</span>
-          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:8766">内置演示靶场 (8766)</button>
-          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:4280">DVWA (4280)</button>
-          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:5173">course-sec-lab 前端 (5173)</button>
-          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:3000">course-sec-lab 后端 (3000)</button>
+          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:8766" data-rate="0">内置演示靶场 (8766)</button>
+          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:4280" data-rate="5">DVWA (4280)</button>
+          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:5173" data-rate="5">course-sec-lab 前端 (5173)</button>
+          <button class="chip target-chip" type="button" data-url="http://127.0.0.1:3000" data-rate="5">course-sec-lab 后端 (3000)</button>
         </div>
         <div class="quick-group" id="saved-reports-group">
           <span class="group-label">历史报告回放</span>
@@ -69,8 +69,8 @@
             <input id="max-depth" type="number" min="0" max="5" value="2">
           </label>
           <label class="field">
-            <span>速率限制 (req/s)</span>
-            <input id="rate-per-sec" type="number" min="0" max="100" step="0.5" value="5">
+            <span>速率限制 (req/s，0=不限速)</span>
+            <input id="rate-per-sec" type="number" min="0" max="100" step="0.5" value="0">
           </label>
           <label class="field">
             <span>请求预算上限</span>
@@ -158,6 +158,17 @@
           <span class="kpi-label">已测未命中</span>
           <strong id="kpi-nosignal" class="kpi-value">0</strong>
         </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>漏洞类别检测覆盖总览</h3>
+            <p class="panel-sub">展示全类别规则执行状态；点击任意类别卡片可筛选下方明细</p>
+          </div>
+          <button id="clear-cat-filter" class="btn btn-ghost btn-sm hidden" type="button">显示全部类别</button>
+        </div>
+        <div id="coverage-grid" class="coverage-grid"></div>
       </section>
 
       <section class="charts-grid">

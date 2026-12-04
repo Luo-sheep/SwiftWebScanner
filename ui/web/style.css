@@ -427,9 +427,52 @@ html[data-theme="light"] .banner.error { color: #be123c; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
 .bar-list { display: flex; flex-direction: column; gap: 10px; }
-.bar-item { display: grid; grid-template-columns: 95px 1fr 40px; align-items: center; gap: 10px; font-size: 12px; }
+.bar-item { display: grid; grid-template-columns: 95px 1fr 78px; align-items: center; gap: 10px; font-size: 12px; }
 .bar-track { height: 10px; background: var(--bg-muted); border-radius: 999px; overflow: hidden; }
 .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #6366f1); border-radius: 999px; }
+.bar-fill.clean { background: var(--ok); }
+.bar-fill.skipped { background: var(--info); opacity: 0.45; }
+.bar-val { text-align: right; font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+
+.coverage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cov-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev);
+  padding: 12px 14px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+
+.cov-card:hover { transform: translateY(-1px); border-color: var(--accent); }
+.cov-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22); }
+
+.cov-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cov-title { font-size: 13px; font-weight: 700; }
+.cov-rules { font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
+.cov-note { font-size: 12px; color: var(--text-muted); }
+
+.cov-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cov-badge.detected { background: rgba(244, 63, 94, 0.18); color: var(--high); }
+.cov-badge.clean { background: rgba(16, 185, 129, 0.16); color: var(--ok); }
+.cov-badge.inconclusive { background: rgba(245, 158, 11, 0.18); color: var(--medium); }
+.cov-badge.skipped { background: var(--bg-muted); color: var(--text-muted); }
 
 .tabs-bar {
   display: flex;
@@ -571,9 +614,11 @@ html[data-theme="light"] .banner.error { color: #be123c; }
 
 @media (max-width: 960px) {
   .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .coverage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .charts-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 600px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .coverage-grid { grid-template-columns: 1fr; }
 }

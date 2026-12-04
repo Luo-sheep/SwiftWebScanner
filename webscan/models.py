@@ -242,6 +242,7 @@ class ScanResult:
     status: str  # "completed" | "canceled" | "error"
     stats: dict[str, int]
     findings: list[dict[str, Any]]
+    rule_summary: list[dict[str, Any]] = field(default_factory=list)
     audit: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -254,5 +255,6 @@ class ScanResult:
             "finished_at": self.finished_at,
             "status": self.status,
             "stats": self.stats,
+            "rule_summary": self.rule_summary,
             "findings": self.findings,
         }

@@ -38,12 +38,34 @@ function effectiveRisk(finding) {
   return RISK_META[finding?.risk] ? finding.risk : "informational";
 }
 
+const CATEGORY_CARDS = [
+  { key: "sql_injection", title: "SQL 注入", rules: ["SQLI-01", "SQLI-02", "SQLI-03"] },
+  { key: "xss", title: "XSS 跨站脚本", rules: ["XSS-01", "XSS-02"] },
+  { key: "csrf", title: "CSRF 跨站请求伪造", rules: ["CSRF-01"] },
+  { key: "file_upload", title: "文件上传漏洞", rules: ["FILE-01"] },
+  { key: "ssrf", title: "SSRF 服务端请求伪造", rules: ["SSRF-01"] },
+  { key: "security_misconfiguration", title: "安全响应头配置", rules: ["HDR-01"] },
+];
+
+const RULE_TO_CATEGORY = {
+  "SQLI-01": "sql_injection",
+  "SQLI-02": "sql_injection",
+  "SQLI-03": "sql_injection",
+  "XSS-01": "xss",
+  "XSS-02": "xss",
+  "CSRF-01": "csrf",
+  "FILE-01": "file_upload",
+  "SSRF-01": "ssrf",
+  "HDR-01": "security_misconfiguration",
+};
+
 const state = {
   meta: { rules: [], profiles: [], reports: [] },
   source: "",
   report: null,
   audit: [],
   riskFilter: "all",
+  categoryFilter: "all",
   findingQuery: "",
   auditQuery: "",
   activeTab: "findings",
@@ -236,8 +258,14 @@ async function runDryPlan() {
 
 async function runLiveScan(event) {
   event.preventDefault();
-  setBanner("info", "正在对本机授权目标执行安全检测，请稍候…");
-  setBusy(true, "检测中…");
+  const startedAt = Date.now();
+  setBanner("info", "正在对本机授权目标执行安全检测（已耗时 0s）…");
+  setBusy(true, "检测中 (0s)…");
+  const timer = setInterval(() => {
+    const sec = Math.floor((Date.now() - startedAt) / 1000);
+    setBanner("info", `正在对本机授权目标执行安全检测（已耗时 ${sec}s）…`);
+    $("btn-scan").textContent = `检测中 (${sec}s)…`;
+  }, 500);
   document.querySelectorAll(".report-chip").forEach((c) => c.classList.remove("active"));
   try {
     const res = await fetch("/api/scan", {
@@ -253,6 +281,7 @@ async function runLiveScan(event) {
   } catch (err) {
     setBanner("error", err.message);
   } finally {
+    clearInterval(timer);
     setBusy(false);
   }
 }
@@ -295,15 +324,114 @@ function renderResult(source, report, audit) {
   $("kpi-nosignal").textContent = stats.no_signal ?? 0;
 
   const findings = report.findings || [];
+  state.categoryFilter = "all";
   $("tab-findings-count").textContent = findings.length;
   $("tab-audit-count").textContent = audit.length;
 
-  renderCharts(findings);
+  renderCoverageGrid(report);
+  renderCharts(findings, report.rule_summary || []);
   renderFindingsList();
   renderAuditTable();
 }
 
-function renderCharts(findings) {
+function _fallbackRuleSummary(report) {
+  const stats = report.stats || {};
+  const findings = report.findings || [];
+  const byRule = {};
+  findings.forEach((f) => {
+    const rid = f.rule_id || "";
+    if (!byRule[rid]) byRule[rid] = { suspected: 0, undetermined: 0 };
+    if (f.verdict === "undetermined") byRule[rid].undetermined += 1;
+    else byRule[rid].suspected += 1;
+  });
+  return (state.meta.rules || []).map((r) => {
+    const rid = r.rule_id;
+    const hit = byRule[rid] || { suspected: 0, undetermined: 0 };
+    const tested =
+      r.kind === "passive"
+        ? stats.pages ?? 0
+        : r.kind === "upload"
+        ? stats.uploads ?? 0
+        : stats.params ?? 0;
+    let status = "skipped";
+    let skip_reason = "";
+    if (hit.suspected > 0) status = "detected";
+    else if (hit.undetermined > 0) status = "inconclusive";
+    else if (tested > 0) status = "clean";
+    else skip_reason = r.kind === "upload" ? "未发现文件上传表单" : "未发现可测入口点";
+    return {
+      rule_id: rid,
+      name: r.name,
+      kind: r.kind,
+      category: RULE_TO_CATEGORY[rid] || "other",
+      tested,
+      suspected: hit.suspected,
+      undetermined: hit.undetermined,
+      no_signal: 0,
+      status,
+      skip_reason,
+    };
+  });
+}
+
+function renderCoverageGrid(report) {
+  const summary =
+    Array.isArray(report.rule_summary) && report.rule_summary.length
+      ? report.rule_summary
+      : _fallbackRuleSummary(report);
+  const byRule = {};
+  summary.forEach((item) => {
+    byRule[item.rule_id] = item;
+  });
+
+  $("clear-cat-filter").classList.toggle("hidden", state.categoryFilter === "all");
+
+  $("coverage-grid").innerHTML = CATEGORY_CARDS.map((card) => {
+    const items = card.rules.map((rid) => byRule[rid]).filter(Boolean);
+    const suspected = items.reduce((acc, it) => acc + (it.suspected || 0), 0);
+    const undetermined = items.reduce((acc, it) => acc + (it.undetermined || 0), 0);
+    const tested = items.reduce((acc, it) => acc + (it.tested || 0), 0);
+    const skipReason = items.find((it) => it.skip_reason)?.skip_reason || "未启用该类规则";
+
+    let badgeClass = "skipped";
+    let badgeText = "无匹配入口";
+    let noteText = skipReason;
+    if (suspected > 0) {
+      badgeClass = "detected";
+      badgeText = `检出 ${suspected} 项`;
+      noteText = `已实测 ${tested} 点位`;
+    } else if (undetermined > 0) {
+      badgeClass = "inconclusive";
+      badgeText = `无法判定 ${undetermined}`;
+      noteText = `已实测 ${tested} 点位`;
+    } else if (tested > 0) {
+      badgeClass = "clean";
+      badgeText = "已测安全";
+      noteText = `已实测 ${tested} 点位，未发现风险`;
+    }
+
+    const activeClass = state.categoryFilter === card.key ? "active" : "";
+    return `<button type="button" class="cov-card ${activeClass}" data-category="${esc(card.key)}">
+      <div class="cov-top">
+        <span class="cov-title">${esc(card.title)}</span>
+        <span class="cov-badge ${badgeClass}">${esc(badgeText)}</span>
+      </div>
+      <div class="cov-rules">${esc(card.rules.join(" · "))}</div>
+      <div class="cov-note">${esc(noteText)}</div>
+    </button>`;
+  }).join("");
+
+  document.querySelectorAll("#coverage-grid .cov-card").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cat = btn.dataset.category || "all";
+      state.categoryFilter = state.categoryFilter === cat ? "all" : cat;
+      renderCoverageGrid(state.report);
+      renderFindingsList();
+    });
+  });
+}
+
+function renderCharts(findings, ruleSummary = []) {
   const counts = { high: 0, medium: 0, low: 0, informational: 0 };
   const ruleCounts = {};
   findings.forEach((f) => {
@@ -354,6 +482,39 @@ function renderCharts(findings) {
     .join("");
 
   const barsEl = $("rule-bars");
+  const summaryList =
+    Array.isArray(ruleSummary) && ruleSummary.length
+      ? ruleSummary
+      : _fallbackRuleSummary(state.report || {});
+  if (summaryList.length) {
+    const maxVal = Math.max(1, ...summaryList.map((s) => s.suspected || 0));
+    barsEl.innerHTML = summaryList
+      .map((s) => {
+        const hit = s.suspected || 0;
+        if (hit > 0) {
+          return `<div class="bar-item">
+            <code>${esc(s.rule_id)}</code>
+            <div class="bar-track"><div class="bar-fill" style="width:${(hit / maxVal) * 100}%"></div></div>
+            <span class="bar-val">${hit} 项</span>
+          </div>`;
+        }
+        if (s.status === "clean") {
+          return `<div class="bar-item">
+            <code>${esc(s.rule_id)}</code>
+            <div class="bar-track"><div class="bar-fill clean" style="width:100%"></div></div>
+            <span class="bar-val">已测安全</span>
+          </div>`;
+        }
+        return `<div class="bar-item">
+          <code>${esc(s.rule_id)}</code>
+          <div class="bar-track"><div class="bar-fill skipped" style="width:100%"></div></div>
+          <span class="bar-val">无入口</span>
+        </div>`;
+      })
+      .join("");
+    return;
+  }
+
   const entries = Object.entries(ruleCounts).sort((a, b) => b[1] - a[1]);
   if (!entries.length) {
     barsEl.innerHTML = '<p class="muted-hint">本次未命中任何规则。</p>';
@@ -365,7 +526,7 @@ function renderCharts(findings) {
       ([rid, val]) => `<div class="bar-item">
         <code>${esc(rid)}</code>
         <div class="bar-track"><div class="bar-fill" style="width:${(val / maxVal) * 100}%"></div></div>
-        <strong>${val}</strong>
+        <span class="bar-val">${val}</span>
       </div>`
     )
     .join("");
@@ -375,6 +536,12 @@ function renderFindingsList() {
   const listEl = $("findings-list");
   const findings = (state.report?.findings || []).filter((f) => {
     if (state.riskFilter !== "all" && effectiveRisk(f) !== state.riskFilter) return false;
+    if (
+      state.categoryFilter !== "all" &&
+      RULE_TO_CATEGORY[f.rule_id] !== state.categoryFilter
+    ) {
+      return false;
+    }
     if (!state.findingQuery) return true;
     const q = state.findingQuery.toLowerCase();
     return [f.id, f.rule_id, f.vuln_type, f.url, f.param, f.reason]
@@ -481,7 +648,16 @@ function bindEvents() {
   document.querySelectorAll(".target-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       $("base-url").value = chip.dataset.url || "";
+      if (chip.dataset.rate !== undefined) {
+        $("rate-per-sec").value = chip.dataset.rate;
+      }
     });
+  });
+
+  $("clear-cat-filter").addEventListener("click", () => {
+    state.categoryFilter = "all";
+    renderCoverageGrid(state.report);
+    renderFindingsList();
   });
 
   document.querySelectorAll(".tab-btn").forEach((btn) => {

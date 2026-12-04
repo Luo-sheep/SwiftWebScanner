@@ -29,13 +29,31 @@ def render_markdown(result: ScanResult) -> str:
     lines.append("## 概览")
     lines.append("")
     lines.append(
-        f"| 页面 | 参数 | 请求数 | 发现 | 已测未命中 |\n"
-        f"| ---: | ---: | ---: | ---: | ---: |\n"
+        f"| 页面 | 参数 | 上传点 | 请求数 | 发现 | 已测未命中 |\n"
+        f"| ---: | ---: | ---: | ---: | ---: | ---: |\n"
         f"| {stats.get('pages', 0)} | {stats.get('params', 0)} | "
-        f"{stats.get('requests', 0)} | {stats.get('findings', 0)} | "
-        f"{stats.get('no_signal', 0)} |"
+        f"{stats.get('uploads', 0)} | {stats.get('requests', 0)} | "
+        f"{stats.get('findings', 0)} | {stats.get('no_signal', 0)} |"
     )
     lines.append("")
+
+    if result.rule_summary:
+        lines.append("## 检测覆盖矩阵")
+        lines.append("")
+        lines.append(
+            "| 规则 | 名称 | 类别 | 实测点位 | 疑似命中 | 状态 / 说明 |\n"
+            "| --- | --- | --- | ---: | ---: | --- |"
+        )
+        for item in result.rule_summary:
+            status_text = item.get("status", "")
+            if item.get("skip_reason"):
+                status_text = f"{status_text}（{item['skip_reason']}）"
+            lines.append(
+                f"| {item.get('rule_id', '')} | {_md_escape(item.get('name', ''))} | "
+                f"{item.get('category', '')} | {item.get('tested', 0)} | "
+                f"{item.get('suspected', 0)} | {_md_escape(status_text)} |"
+            )
+        lines.append("")
 
     findings = result.findings
     if not findings:

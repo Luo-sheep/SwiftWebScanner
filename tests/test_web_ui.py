@@ -84,6 +84,15 @@ def test_live_plan_scan_and_export(ui_url, base_url):
     source = data["source"]
     assert source.startswith("live:")
     assert data["report"]["stats"]["findings"] >= 1
+    assert len(data["report"]["rule_summary"]) == 9
+    assert {r["category"] for r in data["report"]["rule_summary"]} == {
+        "sql_injection",
+        "xss",
+        "csrf",
+        "file_upload",
+        "ssrf",
+        "security_misconfiguration",
+    }
     assert len(data["audit"]) >= 1
 
     for fmt, expected_ctype in (

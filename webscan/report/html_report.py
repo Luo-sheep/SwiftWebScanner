@@ -64,6 +64,7 @@ def render_html(result: ScanResult) -> str:
         stats=result.stats,
         risk_dist=_risk_distribution(result.findings),
         type_dist=_type_distribution(result.findings),
+        rule_summary=result.rule_summary,
         findings=result.findings,
     )
 
