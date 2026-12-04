@@ -146,6 +146,7 @@ def _vuln_type(meta: RuleMeta) -> str:
         "SQLI-01": "sql_injection",
         "SQLI-02": "sql_injection",
         "SQLI-03": "sql_injection",
+        "SQLI-04": "sql_injection",
         "XSS-01": "xss",
         "XSS-02": "xss",
         "SSRF-01": "ssrf",

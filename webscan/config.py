@@ -62,7 +62,7 @@ def from_dict(data: dict[str, Any]) -> TargetProfile:
     rules = data.get(
         "rules",
         [
-            "HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03",
+            "HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03", "SQLI-04",
             "XSS-01", "XSS-02", "SSRF-01", "FILE-01",
         ],
     )
@@ -84,6 +84,7 @@ def from_dict(data: dict[str, Any]) -> TargetProfile:
         headers=_str_map(data.get("headers", {})),
         rules=rules,
         api_endpoints=_api_endpoints(data.get("api_endpoints", [])),
+        upload_endpoints=_api_endpoints(data.get("upload_endpoints", [])),
         auth=_auth(data.get("auth", {})),
     )
     return profile

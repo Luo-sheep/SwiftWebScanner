@@ -27,6 +27,7 @@
     "SQLI-01",
     "SQLI-02",
     "SQLI-03",
+    "SQLI-04",
     "XSS-01",
     "XSS-02",
     "SSRF-01",

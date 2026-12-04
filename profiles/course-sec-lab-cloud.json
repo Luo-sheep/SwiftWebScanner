@@ -1,8 +1,14 @@
 {
   "base_url": "http://47.109.187.227:8080",
-  "allowed_hosts": ["47.109.187.227"],
-  "allowed_schemes": ["http"],
-  "allowed_paths": ["/"],
+  "allowed_hosts": [
+    "47.109.187.227"
+  ],
+  "allowed_schemes": [
+    "http"
+  ],
+  "allowed_paths": [
+    "/"
+  ],
   "max_depth": 2,
   "max_pages": 100,
   "max_requests": 500,
@@ -15,7 +21,10 @@
   "auth": {
     "login_method": "POST",
     "login_path": "/api/v1/auth/login",
-    "login_json": { "username": "student", "password": "REPLACE_WITH_DEMO_PASSWORD" },
+    "login_json": {
+      "username": "student",
+      "password": "REPLACE_WITH_DEMO_PASSWORD"
+    },
     "token_field": "data.token",
     "header_prefix": "Bearer"
   },
@@ -23,19 +32,42 @@
     {
       "method": "POST",
       "path": "/api/v1/auth/login",
-      "json": { "username": "student", "password": "REPLACE_WITH_DEMO_PASSWORD" },
+      "json": {
+        "username": "student",
+        "password": "REPLACE_WITH_DEMO_PASSWORD"
+      },
       "field": "username"
     },
     {
       "method": "POST",
       "path": "/api/v1/business-items",
-      "json": { "title": "t", "author": "a", "price": 1, "description": "x" },
+      "json": {
+        "title": "t",
+        "author": "a",
+        "price": 1,
+        "description": "x"
+      },
       "field": "description",
       "source_url": "/api/v1/business-items"
     }
   ],
+  "upload_endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/v1/uploads",
+      "field": "file"
+    }
+  ],
   "rules": [
-    "HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03",
-    "XSS-01", "XSS-02", "SSRF-01", "FILE-01"
+    "HDR-01",
+    "CSRF-01",
+    "SQLI-01",
+    "SQLI-02",
+    "SQLI-03",
+    "SQLI-04",
+    "XSS-01",
+    "XSS-02",
+    "SSRF-01",
+    "FILE-01"
   ]
 }

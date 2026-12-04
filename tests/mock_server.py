@@ -219,6 +219,12 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 )
             else:
                 self._respond_json({"ok": True})
+        elif path == "/api/sqli_bypass_login":
+            username = (form or {}).get("username", "")
+            if "'" in username or "OR" in username.upper():
+                self._respond_json({"token": "admin-token", "user": {"role": "admin"}})
+            else:
+                self._respond_json({"code": "AUTH_INVALID_CREDENTIALS"}, status=401)
         else:
             self._respond(404, "<html><body>not found</body></html>")
 

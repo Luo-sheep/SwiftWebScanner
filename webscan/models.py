@@ -54,12 +54,13 @@ class TargetProfile:
     headers: dict[str, str] = field(default_factory=dict)
     rules: list[str] = field(
         default_factory=lambda: [
-            "HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03",
+            "HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03", "SQLI-04",
             "XSS-01", "XSS-02", "SSRF-01", "FILE-01",
         ]
     )
     # Declared JSON API endpoints (for SPA/JSON targets) and optional JWT auth.
     api_endpoints: list[dict[str, Any]] = field(default_factory=list)
+    upload_endpoints: list[dict[str, Any]] = field(default_factory=list)
     auth: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:

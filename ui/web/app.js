@@ -39,7 +39,7 @@ function effectiveRisk(finding) {
 }
 
 const CATEGORY_CARDS = [
-  { key: "sql_injection", title: "SQL 注入", rules: ["SQLI-01", "SQLI-02", "SQLI-03"] },
+  { key: "sql_injection", title: "SQL 注入", rules: ["SQLI-01", "SQLI-02", "SQLI-03", "SQLI-04"] },
   { key: "xss", title: "XSS 跨站脚本", rules: ["XSS-01", "XSS-02"] },
   { key: "csrf", title: "CSRF 跨站请求伪造", rules: ["CSRF-01"] },
   { key: "file_upload", title: "文件上传漏洞", rules: ["FILE-01"] },
@@ -51,6 +51,7 @@ const RULE_TO_CATEGORY = {
   "SQLI-01": "sql_injection",
   "SQLI-02": "sql_injection",
   "SQLI-03": "sql_injection",
+  "SQLI-04": "sql_injection",
   "XSS-01": "xss",
   "XSS-02": "xss",
   "CSRF-01": "csrf",

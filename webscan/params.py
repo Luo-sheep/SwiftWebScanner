@@ -104,6 +104,30 @@ def build_upload_points(pages: list[Page]) -> list[UploadPoint]:
     return list(points.values())
 
 
+def build_declared_upload_points(profile: TargetProfile) -> list[UploadPoint]:
+    """Build upload points from ``profile.upload_endpoints`` (multipart API
+    uploads that a SPA never exposes as an HTML form)."""
+    points: dict[tuple, UploadPoint] = {}
+    base = profile.base_url.rstrip("/")
+    for ep in profile.upload_endpoints:
+        method = str(ep.get("method", "POST")).upper()
+        path = str(ep.get("path", "")).strip()
+        field = str(ep.get("field", "file") or "file").strip()
+        if not path or not field:
+            continue
+        if not path.startswith("/"):
+            path = "/" + path
+        point = UploadPoint(
+            method=method,
+            url=base + path,
+            field=field,
+            base_form={},
+            source_url=str(ep.get("source_url", "") or ""),
+        )
+        points[point.key()] = point
+    return list(points.values())
+
+
 def build_json_points(profile: TargetProfile) -> list[JsonPoint]:
     """Build injectable JSON body points from ``profile.api_endpoints``.
 

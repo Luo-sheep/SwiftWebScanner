@@ -11,6 +11,7 @@ from . import (  # noqa: F401  (register)
     csrf,
     file_upload,
     headers,
+    sqli_auth_bypass,
     sqli_boolean,
     sqli_error,
     sqli_time,
@@ -22,6 +23,7 @@ from .base import ActiveRule, PassiveRule, RULE_REGISTRY, Rule, ScanContext, Upl
 from .csrf import CsrfRule
 from .file_upload import FileUploadRule
 from .headers import SecurityHeadersRule
+from .sqli_auth_bypass import SqliAuthBypassRule
 from .sqli_boolean import SqliBooleanRule
 from .sqli_error import SqliErrorRule
 from .sqli_time import SqliTimeRule
@@ -41,6 +43,7 @@ __all__ = [
     "SqliErrorRule",
     "SqliBooleanRule",
     "SqliTimeRule",
+    "SqliAuthBypassRule",
     "XssReflectedRule",
     "XssStoredRule",
     "SsrfRule",

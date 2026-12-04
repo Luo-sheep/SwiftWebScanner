@@ -1,0 +1,11 @@
+rule_id: SQLI-04
+name: SQL injection (login authentication bypass)
+kind: active
+enabled: true
+severity: high
+priority: 25
+description: 向登录字段注入认证绕过 payload，检测失败登录是否被翻转为成功（2xx + 认证标记）。
+remediation: 登录查询与密码校验分离并参数化；失败统一返回；对注入语法做检测与告警。
+match_patterns:
+  - token
+  - role

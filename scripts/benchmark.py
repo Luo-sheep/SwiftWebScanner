@@ -39,7 +39,7 @@ def _profile(base_url, **overrides) -> TargetProfile:
         max_requests=1000,
         rate_per_sec=0,
         timeout=5,
-        rules=["HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03", "XSS-01", "XSS-02", "SSRF-01", "FILE-01"],
+        rules=["HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03", "SQLI-04", "XSS-01", "XSS-02", "SSRF-01", "FILE-01"],
     )
     params.update(overrides)
     return TargetProfile(**params)

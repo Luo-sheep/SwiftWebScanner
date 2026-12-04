@@ -74,3 +74,17 @@ def test_authenticate_injects_bearer_token(base_url):
     http = HttpClient(profile)
     _authenticate(http, profile)
     assert http._default_headers["Authorization"] == "Bearer test-token-123"
+
+
+def test_sqli_auth_bypass_on_json_point(base_url):
+    profile = _profile(base_url)
+    http = HttpClient(profile)
+    point = JsonPoint(
+        method="POST", url=base_url + "/api/sqli_bypass_login",
+        param="username", json_template={"username": "student", "password": "x"},
+        original_value="student",
+    )
+    findings = get_rule("SQLI-04").detect(ScanContext(profile=profile, http=http, point=point))
+    assert findings[0].verdict == "suspected"
+    assert findings[0].rule_id == "SQLI-04"
+    assert findings[0].location == "json"

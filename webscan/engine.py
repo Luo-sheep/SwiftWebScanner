@@ -9,7 +9,12 @@ from .audit import collect_audit
 from .crawler import crawl
 from .http import HttpClient, HttpError, RequestLimitReached
 from .models import Finding, RequestSpec, ScanResult, TargetProfile, now_iso
-from .params import build_json_points, build_param_points, build_upload_points
+from .params import (
+    build_declared_upload_points,
+    build_json_points,
+    build_param_points,
+    build_upload_points,
+)
 from .ruleconfig import load_rule_configs
 from .rules import build_rules
 from .rules.base import ScanContext, UploadContext
@@ -23,6 +28,7 @@ RULE_CATEGORY = {
     "SQLI-01": "sql_injection",
     "SQLI-02": "sql_injection",
     "SQLI-03": "sql_injection",
+    "SQLI-04": "sql_injection",
     "XSS-01": "xss",
     "XSS-02": "xss",
     "CSRF-01": "csrf",
@@ -172,6 +178,7 @@ def plan_scan(profile: TargetProfile):
 def run_scan(profile: TargetProfile) -> ScanResult:
     started = now_iso()
     http, pages, points, upload_points = plan_scan(profile)
+    upload_points = upload_points + build_declared_upload_points(profile)
     _authenticate(http, profile)
     json_points = build_json_points(profile)
     passive_rules, active_rules, upload_rules = _rules_for(profile)

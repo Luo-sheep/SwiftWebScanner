@@ -35,7 +35,7 @@ def test_serves_static_index_and_assets(ui_url):
 
 def test_meta_and_saved_report_loading(ui_url):
     meta = requests.get(f"{ui_url}/api/meta", timeout=5).json()
-    assert len(meta["rules"]) == 9
+    assert len(meta["rules"]) == 10
     assert any(r["name"] == "demo" for r in meta["reports"])
 
     demo = requests.get(f"{ui_url}/api/reports/demo", timeout=5)
@@ -126,7 +126,7 @@ def test_live_plan_scan_and_export(ui_url, base_url):
     source = data["source"]
     assert source.startswith("live:")
     assert data["report"]["stats"]["findings"] >= 1
-    assert len(data["report"]["rule_summary"]) == 9
+    assert len(data["report"]["rule_summary"]) == 10
     assert {r["category"] for r in data["report"]["rule_summary"]} == {
         "sql_injection",
         "xss",

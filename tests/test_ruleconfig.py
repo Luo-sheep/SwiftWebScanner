@@ -13,7 +13,7 @@ def test_all_bundled_rules_load_and_are_registered():
     configs = load_rule_configs()
     ids = {c.rule_id for c in configs}
     assert {
-        "HDR-01", "SQLI-01", "SQLI-02", "SQLI-03", "XSS-01", "XSS-02",
+        "HDR-01", "SQLI-01", "SQLI-02", "SQLI-03", "SQLI-04", "XSS-01", "XSS-02",
         "SSRF-01", "CSRF-01", "FILE-01",
     } <= ids
     # every config maps to a registered rule class
