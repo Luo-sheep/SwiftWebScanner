@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
-from .models import Page, ParamPoint, UploadPoint
+from .models import JsonPoint, Page, ParamPoint, TargetProfile, UploadPoint
 
 SKIP_PARAM_NAMES = {"submit", "reset", "button", "cancel", "logout", "action"}
 
@@ -101,4 +101,35 @@ def build_upload_points(pages: list[Page]) -> list[UploadPoint]:
                 )
                 points[point.key()] = point
 
+    return list(points.values())
+
+
+def build_json_points(profile: TargetProfile) -> list[JsonPoint]:
+    """Build injectable JSON body points from ``profile.api_endpoints``.
+
+    Each endpoint entry is ``{method, path, json, field[, source_url]}``; the
+    ``field`` is the JSON key that active rules mutate. ``source_url`` (optional)
+    is the endpoint a stored-value rule reads back after a write.
+    """
+    points: dict[tuple, JsonPoint] = {}
+    base = profile.base_url.rstrip("/")
+    for ep in profile.api_endpoints:
+        method = str(ep.get("method", "GET")).upper()
+        path = str(ep.get("path", "")).strip()
+        field = str(ep.get("field", "") or "").strip()
+        template = ep.get("json")
+        if not path or not field or not isinstance(template, dict):
+            continue
+        if not path.startswith("/"):
+            path = "/" + path
+        url = base + path
+        point = JsonPoint(
+            method=method,
+            url=url,
+            param=field,
+            json_template=dict(template),
+            original_value=template.get(field, ""),
+            source_url=str(ep.get("source_url", "") or ""),
+        )
+        points[point.key()] = point
     return list(points.values())

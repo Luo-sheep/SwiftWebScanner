@@ -262,7 +262,8 @@ async function runDryPlan() {
     $("plan-panel").classList.remove("hidden");
     $("empty-state").classList.add("hidden");
     const uploadPoints = data.upload_points || [];
-    $("plan-summary").textContent = `目标 ${data.target} · 发现 ${data.pages.length} 个页面、${data.points.length} 个参数点、${uploadPoints.length} 个上传点（消耗 ${data.requests} 次请求）`;
+    const jsonPoints = data.json_points || [];
+    $("plan-summary").textContent = `目标 ${data.target} · 发现 ${data.pages.length} 个页面、${data.points.length} 个参数点、${jsonPoints.length} 个 JSON 点、${uploadPoints.length} 个上传点（消耗 ${data.requests} 次请求）`;
     const rowsHtml = [
       ...data.points.map(
         (pt) => `<tr>
@@ -270,6 +271,14 @@ async function runDryPlan() {
           <td>${esc(pt.location)}</td>
           <td><code>${esc(pt.param)}</code></td>
           <td class="mono-cell">${esc(pt.url)}</td>
+        </tr>`
+      ),
+      ...jsonPoints.map(
+        (jp) => `<tr>
+          <td><code>${esc(jp.method)}</code></td>
+          <td>${esc(jp.location)}</td>
+          <td><code>${esc(jp.param)}</code></td>
+          <td class="mono-cell">${esc(jp.url)}</td>
         </tr>`
       ),
       ...uploadPoints.map(

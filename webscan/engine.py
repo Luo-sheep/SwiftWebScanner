@@ -7,9 +7,9 @@ import logging
 from . import __version__
 from .audit import collect_audit
 from .crawler import crawl
-from .http import HttpClient, RequestLimitReached
-from .models import Finding, ScanResult, TargetProfile, now_iso
-from .params import build_param_points, build_upload_points
+from .http import HttpClient, HttpError, RequestLimitReached
+from .models import Finding, RequestSpec, ScanResult, TargetProfile, now_iso
+from .params import build_json_points, build_param_points, build_upload_points
 from .ruleconfig import load_rule_configs
 from .rules import build_rules
 from .rules.base import ScanContext, UploadContext
@@ -115,6 +115,50 @@ def _rules_for(profile: TargetProfile):
     return passive, active, upload
 
 
+def _extract_token(response, field: str):
+    import json as _json
+
+    try:
+        data = _json.loads(response.body)
+    except Exception:
+        return None
+    node = data
+    for part in str(field or "token").split("."):
+        if isinstance(node, dict) and part in node:
+            node = node[part]
+        else:
+            return None
+    return node if isinstance(node, str) else None
+
+
+def _authenticate(http: HttpClient, profile: TargetProfile) -> None:
+    """Log in via ``profile.auth`` and inject the token into the shared client.
+
+    The token lives only in the in-memory HTTP client; it is never written to a
+    report, log, or the audit trace (which records no headers).
+    """
+    auth = profile.auth or {}
+    method = str(auth.get("login_method", "POST")).upper()
+    path = str(auth.get("login_path", "")).strip()
+    if not method or not path:
+        return
+    url = (
+        path
+        if path.startswith("http")
+        else profile.base_url.rstrip("/") + (path if path.startswith("/") else "/" + path)
+    )
+    body = auth.get("login_json") or {}
+    try:
+        response = http.request(RequestSpec(method=method, url=url, json=body))
+    except HttpError:
+        log.warning("auth login failed: %s %s", method, url)
+        return
+    token = _extract_token(response, auth.get("token_field", "token"))
+    if token:
+        prefix = str(auth.get("header_prefix", "Bearer") or "Bearer")
+        http._default_headers["Authorization"] = f"{prefix} {token}"
+
+
 def plan_scan(profile: TargetProfile):
     """Crawl and build the parameter/upload lists without running rules."""
     validate_base(profile)
@@ -128,6 +172,8 @@ def plan_scan(profile: TargetProfile):
 def run_scan(profile: TargetProfile) -> ScanResult:
     started = now_iso()
     http, pages, points, upload_points = plan_scan(profile)
+    _authenticate(http, profile)
+    json_points = build_json_points(profile)
     passive_rules, active_rules, upload_rules = _rules_for(profile)
 
     raw_findings: list[Finding] = []
@@ -148,9 +194,9 @@ def run_scan(profile: TargetProfile) -> ScanResult:
             if not found:
                 no_signal_counts[rid] = no_signal_counts.get(rid, 0) + 1
 
-    # Active rules run once per parameter point.
+    # Active rules run once per parameter point (HTML + declared JSON endpoints).
     if status != "canceled":
-        for point in points:
+        for point in points + json_points:
             for rule in active_rules:
                 rid = rule.meta.rule_id
                 http.rule_context = rid
@@ -206,6 +252,7 @@ def run_scan(profile: TargetProfile) -> ScanResult:
     stats = {
         "pages": len(pages),
         "params": len(points),
+        "json_params": len(json_points),
         "uploads": len(upload_points),
         "requests": http.request_count,
         "findings": len(findings),
@@ -218,7 +265,7 @@ def run_scan(profile: TargetProfile) -> ScanResult:
         no_signal_counts,
         result_findings,
         len(pages),
-        len(points),
+        len(points) + len(json_points),
         len(upload_points),
         status,
     )

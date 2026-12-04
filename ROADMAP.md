@@ -20,7 +20,7 @@
 
 ## P1：下一个版本再做
 
-- [ ] **POST/JSON 参数**：目前只支持 urlencoded 表单、query 和 multipart 上传；支持 `application/json` body 需要新的参数解析器。
+- [x] **POST/JSON 参数**：已支持 profile 声明 `api_endpoints`（JSON body 字段）+ `auth`（JWT 登录），详见 `profiles/course-sec-lab-cloud.json`。
 - [ ] **自动登录 / CSRF token 刷新**：目前只能手动 Cookie；需要 form 登录、会话保持、token 提取与刷新（CSRF *检测* 已实现，token 自动获取未实现）。
 - [ ] **SPA / JavaScript 渲染**：爬虫不执行 JS；接入 Playwright 抓取渲染后的 DOM。
 - [x] **扩展规则**：时间型 SQLi（`SQLI-03`）、存储型 XSS（`XSS-02`）、SSRF（`SSRF-01`）、CSRF（`CSRF-01`）、文件上传（`FILE-01`）已实现；目录遍历、敏感文件/备份、服务器 banner 泄露待补充。

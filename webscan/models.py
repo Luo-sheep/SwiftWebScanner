@@ -58,6 +58,9 @@ class TargetProfile:
             "XSS-01", "XSS-02", "SSRF-01", "FILE-01",
         ]
     )
+    # Declared JSON API endpoints (for SPA/JSON targets) and optional JWT auth.
+    api_endpoints: list[dict[str, Any]] = field(default_factory=list)
+    auth: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -74,6 +77,8 @@ class RequestSpec:
     headers: dict[str, str] = field(default_factory=dict)
     # ``files`` carries multipart file uploads: {field: (filename, bytes, mime)}.
     files: Any = None
+    # ``json`` carries a JSON request body (application/json).
+    json: Any = None
 
 
 @dataclass
@@ -173,6 +178,31 @@ class UploadPoint:
 
     def key(self) -> tuple[str, str, str]:
         return (self.method, self.url, self.field)
+
+
+@dataclass
+class JsonPoint:
+    """One injectable JSON body field, declared via ``profile.api_endpoints``.
+
+    Mirrors :class:`ParamPoint` so active rules can treat a JSON field exactly
+    like a query/form parameter (``build_request`` emits a ``json=`` body).
+    """
+
+    method: str
+    url: str
+    param: str  # the JSON key to mutate
+    json_template: dict[str, Any]
+    original_value: Any = ""
+    source_url: str = ""
+    location: str = "json"
+
+    def build_request(self, value: Any) -> RequestSpec:
+        body = dict(self.json_template)
+        body[self.param] = value
+        return RequestSpec(method=self.method, url=self.url, json=body)
+
+    def key(self) -> tuple[str, str, str, str]:
+        return (self.method, self.url, self.location, self.param)
 
 
 @dataclass(frozen=True)

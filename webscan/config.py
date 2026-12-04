@@ -83,8 +83,26 @@ def from_dict(data: dict[str, Any]) -> TargetProfile:
         cookies=_str_map(data.get("cookies", {})),
         headers=_str_map(data.get("headers", {})),
         rules=rules,
+        api_endpoints=_api_endpoints(data.get("api_endpoints", [])),
+        auth=_auth(data.get("auth", {})),
     )
     return profile
+
+
+def _api_endpoints(value: Any) -> list[dict[str, Any]]:
+    if value is None:
+        return []
+    if not isinstance(value, list) or not all(isinstance(e, dict) for e in value):
+        raise ConfigError("profile.api_endpoints must be a list of objects")
+    return value
+
+
+def _auth(value: Any) -> dict[str, Any]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ConfigError("profile.auth must be an object")
+    return value
 
 
 def _validate_rule_ids(rule_ids: list[str]) -> None:

@@ -20,8 +20,8 @@ class XssStoredRule(ActiveRule):
     default_confidence = Confidence.MEDIUM
 
     def detect(self, ctx: ScanContext) -> list[Finding]:
-        # Only meaningful for a state-changing form write (POST + form field).
-        if ctx.point.location != "form" or ctx.point.method != "POST":
+        # Only meaningful for a state-changing form/JSON write (POST).
+        if ctx.point.location not in ("form", "json") or ctx.point.method != "POST":
             return []
 
         marker = secrets.token_hex(4)

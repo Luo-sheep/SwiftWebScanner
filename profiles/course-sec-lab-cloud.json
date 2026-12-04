@@ -11,9 +11,29 @@
   "headers": {
     "User-Agent": "webscan/0.1.0 (course lab)"
   },
-  "cookies": {
-    "REPLACE_WITH_SESSION_COOKIE": "REPLACE_WITH_VALUE"
+  "cookies": {},
+  "auth": {
+    "login_method": "POST",
+    "login_path": "/api/v1/auth/login",
+    "login_json": { "username": "student", "password": "REPLACE_WITH_DEMO_PASSWORD" },
+    "token_field": "data.token",
+    "header_prefix": "Bearer"
   },
+  "api_endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "json": { "username": "student", "password": "REPLACE_WITH_DEMO_PASSWORD" },
+      "field": "username"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/business-items",
+      "json": { "title": "t", "author": "a", "price": 1, "description": "x" },
+      "field": "description",
+      "source_url": "/api/v1/business-items"
+    }
+  ],
   "rules": [
     "HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03",
     "XSS-01", "XSS-02", "SSRF-01", "FILE-01"

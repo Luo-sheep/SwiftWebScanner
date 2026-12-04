@@ -9,6 +9,7 @@
 - **目标输入**：URL 或 JSON profile，仅访问 `allowed_hosts` 明确列出的主机（含端口级白名单）。
 - **同域爬虫**：BeautifulSoup4 解析 HTML 链接与表单（含 `<textarea>`、`<select>`、`<base href>`），深度 ≤ 2、页面 ≤ 100，不执行 JavaScript。
 - **参数发现**：URL query 参数 + 表单字段（GET / POST urlencoded）；隐藏字段与具名 submit 按钮随请求提交，但不作为变异参数。
+- **JSON API 支持**：profile 可声明 `api_endpoints`（JSON 接口模板 + 待测字段）与 `auth`（登录接口 + JWT token 提取），扫描器先登录取 token 再对 JSON body 字段执行主动规则（token 仅驻留内存）。
 - **规则**（元数据由 `rules_config/*.yaml` 配置驱动，可单独启用/禁用）：
   - `HDR-01` 缺失安全响应头（被动）
   - `CSRF-01` 状态变更表单缺少 CSRF 令牌（被动）

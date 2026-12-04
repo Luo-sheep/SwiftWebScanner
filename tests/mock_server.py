@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import http.server
+import json
 import time
 import urllib.parse
 import urllib.request
@@ -28,6 +29,14 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         for key, value in (headers or {}).items():
             self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def _respond_json(self, data, status=200):
+        payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
 
@@ -51,11 +60,17 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             raw_body = self._read_body()
             ctype = self.headers.get("Content-Type", "")
             if "multipart/form-data" not in ctype:
-                form = dict(
-                    urllib.parse.parse_qsl(
-                        raw_body.decode("utf-8", "replace"), keep_blank_values=True
+                if "application/json" in ctype:
+                    try:
+                        form = json.loads(raw_body.decode("utf-8", "replace"))
+                    except Exception:
+                        form = {}
+                else:
+                    form = dict(
+                        urllib.parse.parse_qsl(
+                            raw_body.decode("utf-8", "replace"), keep_blank_values=True
+                        )
                     )
-                )
         params = query or form
 
         if path == "/":
@@ -189,6 +204,21 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self._respond(302, "", headers={"Location": "/login.php"})
         elif path == "/login.php":
             self._respond(200, "<html><body>Login page</body></html>")
+        elif path == "/api/login":
+            username = (form or {}).get("username", "")
+            if username == "student":
+                self._respond_json({"token": "test-token-123", "user": {"role": "student"}})
+            else:
+                self._respond_json({"code": "AUTH_INVALID_CREDENTIALS"}, status=401)
+        elif path == "/api/sqli_login":
+            username = (form or {}).get("username", "")
+            if "'" in username or '"' in username:
+                self._respond_json(
+                    {"error": "You have an error in your SQL syntax; "
+                              "check the manual that corresponds to your MySQL server version"}
+                )
+            else:
+                self._respond_json({"ok": True})
         else:
             self._respond(404, "<html><body>not found</body></html>")
 

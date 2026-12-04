@@ -26,6 +26,7 @@ from webscan.config import ConfigError, load_profile
 from webscan.engine import plan_scan, run_scan
 from webscan.http import HttpError
 from webscan.models import ScanResult, TargetProfile
+from webscan.params import build_json_points
 from webscan.report.html_report import render_html
 from webscan.report.markdown_report import render_markdown
 from webscan.ruleconfig import load_rule_configs
@@ -413,6 +414,7 @@ class WebScanUIHandler(BaseHTTPRequestHandler):
         if path == "/api/plan":
             try:
                 http, pages, points, upload_points = plan_scan(profile)
+                json_points = build_json_points(profile)
             except (HttpError, ConfigError, ScopeError) as exc:
                 self._send_json(HTTPStatus.BAD_GATEWAY, {"error": f"目标不可达或规划失败：{exc}"})
                 return
@@ -447,6 +449,15 @@ class WebScanUIHandler(BaseHTTPRequestHandler):
                             "url": up.url,
                         }
                         for up in upload_points
+                    ],
+                    "json_points": [
+                        {
+                            "method": jp.method,
+                            "location": jp.location,
+                            "param": jp.param,
+                            "url": jp.url,
+                        }
+                        for jp in json_points
                     ],
                 },
             )
