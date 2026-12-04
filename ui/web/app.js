@@ -45,6 +45,8 @@ const CATEGORY_CARDS = [
   { key: "file_upload", title: "文件上传漏洞", rules: ["FILE-01"] },
   { key: "ssrf", title: "SSRF 服务端请求伪造", rules: ["SSRF-01"] },
   { key: "security_misconfiguration", title: "安全响应头配置", rules: ["HDR-01"] },
+  { key: "access_control", title: "越权 / 访问控制", rules: ["IDOR-01"] },
+  { key: "broken_authentication", title: "认证失效 / 限流", rules: ["RATE-01"] },
 ];
 
 const RULE_TO_CATEGORY = {
@@ -58,6 +60,8 @@ const RULE_TO_CATEGORY = {
   "FILE-01": "file_upload",
   "SSRF-01": "ssrf",
   "HDR-01": "security_misconfiguration",
+  "IDOR-01": "access_control",
+  "RATE-01": "broken_authentication",
 };
 
 const state = {

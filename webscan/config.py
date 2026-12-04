@@ -63,7 +63,7 @@ def from_dict(data: dict[str, Any]) -> TargetProfile:
         "rules",
         [
             "HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03", "SQLI-04",
-            "XSS-01", "XSS-02", "SSRF-01", "FILE-01",
+            "XSS-01", "XSS-02", "SSRF-01", "FILE-01", "IDOR-01", "RATE-01",
         ],
     )
     if not isinstance(rules, list) or not all(isinstance(r, str) for r in rules):
@@ -86,6 +86,8 @@ def from_dict(data: dict[str, Any]) -> TargetProfile:
         api_endpoints=_api_endpoints(data.get("api_endpoints", [])),
         upload_endpoints=_api_endpoints(data.get("upload_endpoints", [])),
         auth=_auth(data.get("auth", {})),
+        access_control_tests=_api_endpoints(data.get("access_control_tests", [])),
+        rate_limit_tests=_api_endpoints(data.get("rate_limit_tests", [])),
     )
     return profile
 

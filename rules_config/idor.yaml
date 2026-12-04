@@ -1,0 +1,9 @@
+rule_id: IDOR-01
+name: Horizontal privilege escalation (broken access control)
+kind: standalone
+enabled: true
+severity: high
+priority: 60
+description: 依据 profile.access_control_tests，访问他人资源标识，若返回成功状态则判定越权。
+remediation: 服务端每次校验资源归属（owner_id）；管理员显式授权；越权返回 403。
+match_patterns: []

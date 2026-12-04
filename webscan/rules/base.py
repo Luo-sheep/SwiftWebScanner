@@ -16,6 +16,7 @@ from ..models import (
     Confidence,
     Finding,
     ParamPoint,
+    RequestSpec,
     ResponseRecord,
     Risk,
     RuleConfig,
@@ -67,6 +68,17 @@ class UploadContext:
         return self.http.request(self.point.build_request(filename, content, mime))
 
 
+@dataclass
+class StandaloneContext:
+    """Everything a standalone rule needs to run target-aware checks."""
+
+    profile: TargetProfile
+    http: HttpClient
+
+    def send(self, spec: RequestSpec) -> ResponseRecord:
+        return self.http.request(spec)
+
+
 class Rule:
     """Base class for all rules. Subclasses auto-register by ``rule_id``."""
 
@@ -114,6 +126,11 @@ class UploadRule(Rule):
         raise NotImplementedError
 
 
+class StandaloneRule(Rule):
+    def detect(self, ctx: StandaloneContext) -> list[Finding]:
+        raise NotImplementedError
+
+
 def undetermined_finding(
     meta: RuleMeta,
     ctx: ScanContext,
@@ -152,5 +169,7 @@ def _vuln_type(meta: RuleMeta) -> str:
         "SSRF-01": "ssrf",
         "CSRF-01": "csrf",
         "FILE-01": "file_upload",
+        "IDOR-01": "access_control",
+        "RATE-01": "broken_authentication",
     }
     return mapping.get(meta.rule_id, "unknown")

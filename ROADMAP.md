@@ -23,7 +23,7 @@
 - [x] **POST/JSON 参数**：已支持 profile 声明 `api_endpoints`（JSON body 字段）+ `auth`（JWT 登录），详见 `profiles/course-sec-lab-cloud.json`。
 - [ ] **自动登录 / CSRF token 刷新**：目前只能手动 Cookie；需要 form 登录、会话保持、token 提取与刷新（CSRF *检测* 已实现，token 自动获取未实现）。
 - [ ] **SPA / JavaScript 渲染**：爬虫不执行 JS；接入 Playwright 抓取渲染后的 DOM。
-- [x] **扩展规则**：时间型 SQLi（`SQLI-03`）、存储型 XSS（`XSS-02`）、SSRF（`SSRF-01`）、CSRF（`CSRF-01`）、文件上传（`FILE-01`）已实现；目录遍历、敏感文件/备份、服务器 banner 泄露待补充。
+- [x] **扩展规则**：时间型 SQLi（`SQLI-03`）、存储型 XSS（`XSS-02`）、SSRF（`SSRF-01`）、CSRF（`CSRF-01`）、文件上传（`FILE-01`）、登录绕过（`SQLI-04`）、水平越权（`IDOR-01`）、限流失效（`RATE-01`）已实现；目录遍历、敏感文件/备份、服务器 banner 泄露待补充。
 - [ ] **多参数组合测试**：目前逐参数测试；需要支持同请求多参数联动（如登录表单的 user+pass）。
 - [ ] **断点续跑**：请求中途中断后保存进度，下次继续。
 - [ ] **并发/线程池**：目前串行；在严格限速下加有限并发。

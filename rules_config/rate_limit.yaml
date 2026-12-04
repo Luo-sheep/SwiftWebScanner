@@ -1,0 +1,9 @@
+rule_id: RATE-01
+name: Login rate-limit failure
+kind: standalone
+enabled: true
+severity: medium
+priority: 65
+description: 依据 profile.rate_limit_tests，连续发送失败登录，观察是否出现 429 限流响应。
+remediation: 登录失败按 IP+账号限流/锁定；验证码/MFA；失败告警。
+match_patterns: []

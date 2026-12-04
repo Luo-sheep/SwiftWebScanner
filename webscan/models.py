@@ -55,13 +55,16 @@ class TargetProfile:
     rules: list[str] = field(
         default_factory=lambda: [
             "HDR-01", "CSRF-01", "SQLI-01", "SQLI-02", "SQLI-03", "SQLI-04",
-            "XSS-01", "XSS-02", "SSRF-01", "FILE-01",
+            "XSS-01", "XSS-02", "SSRF-01", "FILE-01", "IDOR-01", "RATE-01",
         ]
     )
     # Declared JSON API endpoints (for SPA/JSON targets) and optional JWT auth.
     api_endpoints: list[dict[str, Any]] = field(default_factory=list)
     upload_endpoints: list[dict[str, Any]] = field(default_factory=list)
     auth: dict[str, Any] = field(default_factory=dict)
+    # Target-aware checks driven by explicit declarations (see rules idor/rate_limit).
+    access_control_tests: list[dict[str, Any]] = field(default_factory=list)
+    rate_limit_tests: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

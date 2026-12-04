@@ -3,7 +3,7 @@ from webscan.http import HttpClient
 from webscan.models import JsonPoint, TargetProfile
 from webscan.params import build_json_points
 from webscan.rules import get_rule
-from webscan.rules.base import ScanContext
+from webscan.rules.base import ScanContext, StandaloneContext
 
 
 def _profile(base_url, **overrides):
@@ -88,3 +88,31 @@ def test_sqli_auth_bypass_on_json_point(base_url):
     assert findings[0].verdict == "suspected"
     assert findings[0].rule_id == "SQLI-04"
     assert findings[0].location == "json"
+
+
+def test_idor_detects_foreign_access(base_url):
+    profile = _profile(
+        base_url,
+        access_control_tests=[
+            {"method": "GET", "path": "/api/items/{id}", "foreign_ids": [5, 6]}
+        ],
+    )
+    http = HttpClient(profile)
+    findings = get_rule("IDOR-01").detect(StandaloneContext(profile=profile, http=http))
+    assert findings
+    assert all(f.verdict == "suspected" for f in findings)
+    assert findings[0].rule_id == "IDOR-01"
+
+
+def test_rate_limit_no_429_detected(base_url):
+    profile = _profile(
+        base_url,
+        rate_limit_tests=[
+            {"method": "POST", "path": "/api/login_fail",
+             "json": {"username": "x", "password": "y"}, "attempts": 5}
+        ],
+    )
+    http = HttpClient(profile)
+    findings = get_rule("RATE-01").detect(StandaloneContext(profile=profile, http=http))
+    assert findings[0].verdict == "suspected"
+    assert findings[0].rule_id == "RATE-01"

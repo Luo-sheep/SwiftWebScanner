@@ -17,7 +17,7 @@ from .params import (
 )
 from .ruleconfig import load_rule_configs
 from .rules import build_rules
-from .rules.base import ScanContext, UploadContext
+from .rules.base import ScanContext, StandaloneContext, UploadContext
 from .scope import validate_base
 
 log = logging.getLogger("webscan")
@@ -35,6 +35,8 @@ RULE_CATEGORY = {
     "FILE-01": "file_upload",
     "SSRF-01": "ssrf",
     "HDR-01": "security_misconfiguration",
+    "IDOR-01": "access_control",
+    "RATE-01": "broken_authentication",
 }
 
 
@@ -87,6 +89,8 @@ def _build_rule_summary(
                 skip_reason = "未抓取到页面" if pages_count == 0 else "未执行"
             elif kind == "upload":
                 skip_reason = "未发现文件上传表单" if uploads_count == 0 else "未执行"
+            elif kind == "standalone":
+                skip_reason = "未声明相关测试配置"
             else:
                 skip_reason = (
                     "未发现可测参数点（可能为 SPA 或需登录）"
@@ -113,12 +117,13 @@ def _build_rule_summary(
 
 def _rules_for(profile: TargetProfile):
     """Load rule configs, build enabled instances, and apply the profile filter."""
-    passive, active, upload = build_rules(load_rule_configs())
+    passive, active, upload, standalone = build_rules(load_rule_configs())
     enabled = set(profile.rules)
     passive = [r for r in passive if r.meta.rule_id in enabled]
     active = [r for r in active if r.meta.rule_id in enabled]
     upload = [r for r in upload if r.meta.rule_id in enabled]
-    return passive, active, upload
+    standalone = [r for r in standalone if r.meta.rule_id in enabled]
+    return passive, active, upload, standalone
 
 
 def _extract_token(response, field: str):
@@ -181,7 +186,7 @@ def run_scan(profile: TargetProfile) -> ScanResult:
     upload_points = upload_points + build_declared_upload_points(profile)
     _authenticate(http, profile)
     json_points = build_json_points(profile)
-    passive_rules, active_rules, upload_rules = _rules_for(profile)
+    passive_rules, active_rules, upload_rules, standalone_rules = _rules_for(profile)
 
     raw_findings: list[Finding] = []
     tested_counts: dict[str, int] = {}
@@ -253,6 +258,29 @@ def run_scan(profile: TargetProfile) -> ScanResult:
             if status == "canceled":
                 break
 
+    # Standalone rules run once per scan (target-aware checks).
+    if status != "canceled":
+        for rule in standalone_rules:
+            rid = rule.meta.rule_id
+            http.rule_context = rid
+            start_index = len(http.trace)
+            sctx = StandaloneContext(profile=profile, http=http)
+            try:
+                findings = rule.detect(sctx)
+            except RequestLimitReached:
+                log.warning("request budget reached; stopping standalone scan")
+                status = "canceled"
+                break
+            tested_counts[rid] = tested_counts.get(rid, 0) + 1
+            raw_findings.extend(findings)
+            no_sig = sum(1 for f in findings if f.verdict == "no_signal")
+            if no_sig:
+                no_signal_counts[rid] = no_signal_counts.get(rid, 0) + no_sig
+            verdict = findings[0].verdict if findings else "no_signal"
+            for trace in http.trace[start_index:]:
+                trace["verdict"] = verdict
+        http.rule_context = "crawler"
+
     no_signal_count = sum(1 for f in raw_findings if f.verdict == "no_signal")
     findings = [f for f in raw_findings if f.verdict != "no_signal"]
     findings = deduplicate(findings)
@@ -267,7 +295,7 @@ def run_scan(profile: TargetProfile) -> ScanResult:
     }
     result_findings = [f.to_dict() for f in findings]
     rule_summary = _build_rule_summary(
-        passive_rules + active_rules + upload_rules,
+        passive_rules + active_rules + upload_rules + standalone_rules,
         tested_counts,
         no_signal_counts,
         result_findings,

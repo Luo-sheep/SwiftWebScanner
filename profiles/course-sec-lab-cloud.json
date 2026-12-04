@@ -58,6 +58,22 @@
       "field": "file"
     }
   ],
+  "access_control_tests": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/business-items/{id}",
+      "json": { "price": 66.6 },
+      "foreign_ids": [5, 8, 10]
+    }
+  ],
+  "rate_limit_tests": [
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "json": { "username": "student", "password": "WrongPass123" },
+      "attempts": 15
+    }
+  ],
   "rules": [
     "HDR-01",
     "CSRF-01",
@@ -68,6 +84,8 @@
     "XSS-01",
     "XSS-02",
     "SSRF-01",
-    "FILE-01"
+    "FILE-01",
+    "IDOR-01",
+    "RATE-01"
   ]
 }

@@ -14,7 +14,7 @@ def test_all_bundled_rules_load_and_are_registered():
     ids = {c.rule_id for c in configs}
     assert {
         "HDR-01", "SQLI-01", "SQLI-02", "SQLI-03", "SQLI-04", "XSS-01", "XSS-02",
-        "SSRF-01", "CSRF-01", "FILE-01",
+        "SSRF-01", "CSRF-01", "FILE-01", "IDOR-01", "RATE-01",
     } <= ids
     # every config maps to a registered rule class
     for config in configs:
@@ -32,11 +32,13 @@ def test_disabled_rule_is_skipped_by_factory():
         RuleConfig(rule_id="HDR-01", name="h", kind="passive", enabled=False, priority=1),
         RuleConfig(rule_id="XSS-01", name="x", kind="active", enabled=True, priority=2),
         RuleConfig(rule_id="FILE-01", name="f", kind="upload", enabled=True, priority=3),
+        RuleConfig(rule_id="IDOR-01", name="i", kind="standalone", enabled=True, priority=4),
     ]
-    passive, active, upload = build_rules(configs)
+    passive, active, upload, standalone = build_rules(configs)
     assert passive == []
     assert [r.meta.rule_id for r in active] == ["XSS-01"]
     assert [r.meta.rule_id for r in upload] == ["FILE-01"]
+    assert [r.meta.rule_id for r in standalone] == ["IDOR-01"]
 
 
 def test_parse_rule_config_rejects_bad_severity():

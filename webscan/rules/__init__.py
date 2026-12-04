@@ -11,6 +11,8 @@ from . import (  # noqa: F401  (register)
     csrf,
     file_upload,
     headers,
+    idor,
+    rate_limit,
     sqli_auth_bypass,
     sqli_boolean,
     sqli_error,
@@ -19,10 +21,22 @@ from . import (  # noqa: F401  (register)
     xss_reflected,
     xss_stored,
 )
-from .base import ActiveRule, PassiveRule, RULE_REGISTRY, Rule, ScanContext, UploadContext, UploadRule
+from .base import (
+    ActiveRule,
+    PassiveRule,
+    RULE_REGISTRY,
+    Rule,
+    ScanContext,
+    StandaloneContext,
+    StandaloneRule,
+    UploadContext,
+    UploadRule,
+)
 from .csrf import CsrfRule
 from .file_upload import FileUploadRule
 from .headers import SecurityHeadersRule
+from .idor import IdorRule
+from .rate_limit import RateLimitRule
 from .sqli_auth_bypass import SqliAuthBypassRule
 from .sqli_boolean import SqliBooleanRule
 from .sqli_error import SqliErrorRule
@@ -37,8 +51,10 @@ __all__ = [
     "PassiveRule",
     "ActiveRule",
     "UploadRule",
+    "StandaloneRule",
     "ScanContext",
     "UploadContext",
+    "StandaloneContext",
     "SecurityHeadersRule",
     "SqliErrorRule",
     "SqliBooleanRule",
@@ -49,6 +65,8 @@ __all__ = [
     "SsrfRule",
     "CsrfRule",
     "FileUploadRule",
+    "IdorRule",
+    "RateLimitRule",
     "build_rules",
     "get_rule",
 ]
@@ -59,6 +77,7 @@ def build_rules(configs):
     passive: list[PassiveRule] = []
     active: list[ActiveRule] = []
     upload: list[UploadRule] = []
+    standalone: list[StandaloneRule] = []
     for config in sorted(configs, key=lambda c: (c.priority, c.rule_id)):
         if not config.enabled:
             continue
@@ -70,9 +89,11 @@ def build_rules(configs):
             passive.append(instance)
         elif config.kind == "upload":
             upload.append(instance)
+        elif config.kind == "standalone":
+            standalone.append(instance)
         else:
             active.append(instance)
-    return passive, active, upload
+    return passive, active, upload, standalone
 
 
 def get_rule(rule_id: str, configs=None):

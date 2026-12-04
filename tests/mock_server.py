@@ -225,6 +225,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 self._respond_json({"token": "admin-token", "user": {"role": "admin"}})
             else:
                 self._respond_json({"code": "AUTH_INVALID_CREDENTIALS"}, status=401)
+        elif path.startswith("/api/items/"):
+            # vulnerable: returns data for any id (no ownership check)
+            self._respond_json({"item": {"id": path.rsplit("/", 1)[-1], "owner": "other"}})
+        elif path == "/api/login_fail":
+            self._respond_json({"code": "AUTH_INVALID_CREDENTIALS"}, status=401)
         else:
             self._respond(404, "<html><body>not found</body></html>")
 
